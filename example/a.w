@@ -9,6 +9,6 @@ set main() {
   var x: Test* = malloc(2 * sizeof Test);
   x[0].num = 10;
   x[1].num = 20;
-  printf("%d\n", x[0].num);
+  printf("%d\n", x[1].num);
   return 0;
 }

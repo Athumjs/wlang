@@ -337,7 +337,7 @@ void lir_call(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct
 }
 
 void lir_gep(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct LIRContext *ctx) {
-  if (irinst->elem_type.kind == IRTYPEK_STRUCT) {
+  if (irinst->elem_type.kind == IRTYPEK_STRUCT && irinst->operands_len == 3) {
     int64_t disp = irinst->elem_type.struct_.offsets[irinst->operands[2].constant.i];
     struct LIRInstruction *inst = lir_newInst(LIR_LOAD, 2, block, ctx->arena);
     lir_addOperandAddress(3, irinst->operands[0].ref, 1, -1, 0, disp, 0, &irinst->type, inst, ctx);
