@@ -57,6 +57,9 @@ struct IRType resolveTypeIR(struct IRModule *module, struct Type *type, struct A
   else if (type->kind == Type_Enum)
     t = resolveTypeIR(module, type->type_enum.type, arena);
 
+  else if (type->kind == Type_Typeof)
+    t = resolveTypeIR(module, type->type_typeof.type, arena);
+
   return t;
 }
 

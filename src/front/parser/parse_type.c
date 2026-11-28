@@ -5,8 +5,15 @@ struct Type *parseType(int *i, struct Tokens *tokens, struct Program *program) {
   struct Type *type = arena_alloc(program->arena, sizeof(struct Type));
 
   if (PEEK() == IDENTIFIER) {
+    struct String str = CONSUME(IDENTIFIER).string;
+    if (str.length == 6 && memcmp(str.start, "typeof", 6) == 0) {
+      type->kind = Type_Typeof;
+      type->type_typeof.expr = parseExpr(i, tokens, program);
+      return type;
+    }
+
     type->kind = Type_Named;
-    type->type_named = CONSUME(IDENTIFIER).string;
+    type->type_named = str;
     
     while (1) {
       if (PEEK() == TOKEN_LBRACKET) {

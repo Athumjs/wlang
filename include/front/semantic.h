@@ -12,3 +12,5 @@ struct SymbolTable {
 };
 
 void semantic(struct SymbolTable *table, struct Module *modules, uint8_t main_file);
+struct Symbol *resolveExpr(struct SymbolTable *table, struct Expr *expr);
+struct Type *typeExpr(struct SymbolTable *table, struct Expr *expr);

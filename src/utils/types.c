@@ -200,6 +200,14 @@ void resolveType(struct SymbolTable *table, struct Type **type) {
       return;
     }
 
+    else if ((*type)->kind == Type_Typeof) {
+      resolveExpr(table, (*type)->type_typeof.expr);
+      struct Type *t = typeExpr(table, (*type)->type_typeof.expr);
+      resolveType(table, &t);
+      (*type)->type_typeof.type = t;
+      return;
+    }
+
     else return;
   }
 

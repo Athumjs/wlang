@@ -211,6 +211,17 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
     return expr;
   }
 
+  else if (PEEK() == TOKEN_SIZEOF) {
+    struct Expr *expr = newExpr(i, tokens, program, Expr_Sizeof);
+    CONSUME(TOKEN_SIZEOF);
+    if (PEEK() == TOKEN_LPAREN) {
+      CONSUME(TOKEN_LPAREN);
+      expr->expr_sizeof = parseType(i, tokens, program);
+      CONSUME(TOKEN_RPAREN);
+    } expr->expr_sizeof = parseType(i, tokens, program);
+    return expr;
+  }
+
   errorLang(program->filename, tokens->token[*i].line, tokens->token[*i].column, "expected expression");
 }
 

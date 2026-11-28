@@ -20,7 +20,8 @@
   X(TOKEN_STRUCT, "struct") \
   X(TOKEN_THIS, "this") \
   X(TOKEN_AS, "as") \
-  X(TOKEN_EXTERN, "extern")
+  X(TOKEN_EXTERN, "extern") \
+  X(TOKEN_SIZEOF, "sizeof")
 
 #define ASSIGNMENTS \
   X(TOKEN_ASSIGN, "=") \

@@ -17,6 +17,7 @@ struct IRExpr irExpr(struct Expr *expr, struct MIRContext *ctx) {
   else if (expr->kind == Expr_Identifier) ir_expr = irId(expr, ctx);
   else if (expr->kind == Expr_This) ir_expr = irThis(expr, ctx);
   else if (expr->kind == Expr_Literal) ir_expr = irLiteral(expr, ctx);
+  else if (expr->kind == Expr_Sizeof) ir_expr = irSizeof(expr, ctx);
 
   if (ir_expr.block == NULL) ir_expr.block = ctx->block;
   ir_expr.operand.op_type = resolveTypeIR(ctx->module, expr->type, ctx->arena);

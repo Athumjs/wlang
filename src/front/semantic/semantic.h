@@ -9,9 +9,6 @@ struct Flow {
   uint8_t continue_;
 };
 
-// expr/expr.c
-struct Symbol *resolveExpr(struct SymbolTable *table, struct Expr *expr);
-
 // expr/binary.c
 struct Symbol *resolveExprAssign(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprLogical(struct SymbolTable *table, struct Expr *expr);
@@ -78,6 +75,4 @@ struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprThis(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprIdentifier(struct SymbolTable *table, struct Expr *expr);
-
-// types/expr/expr.c
-struct Type *typeExpr(struct SymbolTable *table, struct Expr *expr);
+struct Type *typeExprSizeof(struct SymbolTable *table, struct Expr *expr);

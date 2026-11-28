@@ -81,7 +81,8 @@ enum ExprKind {
   Expr_Array,
   Expr_Literal,
   Expr_This,
-  Expr_Identifier
+  Expr_Identifier,
+  Expr_Sizeof
 };
 
 struct Expr {
@@ -162,6 +163,8 @@ struct Expr {
       struct String name;
       struct Symbol *symbol;
     } expr_identifier;
+
+    struct Type *expr_sizeof;
   };
 };
 

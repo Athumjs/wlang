@@ -249,3 +249,17 @@ struct IRExpr irLiteral(struct Expr *expr, struct MIRContext *ctx) {
     }
   };
 }
+
+struct IRExpr irSizeof(struct Expr *expr, struct MIRContext *ctx) {
+  struct IRType type = resolveTypeIR(ctx->module, expr->expr_sizeof, ctx->arena);
+  return (struct IRExpr){
+    .operand = (struct IROperand){
+      .kind = Operand_Constant,
+      .op_type = resolveTypeIR(ctx->module, expr->type, ctx->arena),
+      .constant = (struct IRValue){
+        .kind = Value_UInt,
+        .u = sizeOf(&type)
+      }
+    }
+  };
+}

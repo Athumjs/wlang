@@ -223,3 +223,9 @@ struct Type *typeExprIdentifier(struct SymbolTable *table, struct Expr *expr) {
   expr->type = symbol->type;
   return symbol->type;
 }
+
+struct Type *typeExprSizeof(struct SymbolTable *table, struct Expr *expr) {
+  resolveType(table, &expr->expr_sizeof);
+  expr->type = typePrimitive(table, Primitive_Ulong);
+  return expr->type;
+}
