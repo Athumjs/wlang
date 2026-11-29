@@ -1,7 +1,12 @@
 #include "lir.h"
 
 void lir_lc(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct LIRContext *ctx) {
-  struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, block, ctx->arena);
+  enum LIROpcodes opc = LIR_COPY;
+
+  if (irinst->opcode == OPCODE_CONST && irinst->operands[0].kind == Operand_Global)
+    opc = LIR_LOAD;
+
+  struct LIRInstruction *inst = lir_newInst(opc, 2, block, ctx->arena);
 
   if (irinst->opcode == OPCODE_LOAD && irinst->operands[0].kind == Operand_Register)
     lir_addOperandAddress(3, irinst->operands[0].ref, 1, -1, 0, 0, 0, &irinst->type, inst, ctx);
