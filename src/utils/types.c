@@ -80,7 +80,7 @@ struct String getType(struct Type *type, struct Arena *arena) {
     return str;
   }
 
-  if (type->kind == Type_Named) return type->type_named;
+  if (type->kind == Type_Named) return type->type_named.name;
   if (type->kind == Type_Enum) return type->type_enum.name;
 
   if (type->kind == Type_Array) {
@@ -166,8 +166,8 @@ uint8_t cmpTT(struct Type *t1, struct Type *t2) {
     return t1->type_primitive.type == t2->type_primitive.type;
   }
 
-  if (t1->kind == Type_Named && t1->type_named.length == t2->type_named.length &&
-        memcmp(t1->type_named.start, t2->type_named.start, t2->type_named.length) == 0) return 1; 
+  if (t1->kind == Type_Named && t1->type_named.name.length == t2->type_named.name.length &&
+        memcmp(t1->type_named.name.start, t2->type_named.name.start, t2->type_named.name.length) == 0) return 1; 
 
   if (t1->kind == Type_Enum)
     return t1->type_enum.symbol == t2->type_enum.symbol;
@@ -199,7 +199,7 @@ uint8_t cmpTP(struct Type *t1, enum PrimitiveType t2) {
 }
 
 void resolveType(struct SymbolTable *table, struct Type **type) {
-  if (*type == NULL || ((*type)->kind == Type_Named && (*type)->type_named.length == 4 && memcmp((*type)->type_named.start, "auto", 4) == 0)) {
+  if (*type == NULL || ((*type)->kind == Type_Named && (*type)->type_named.name.length == 4 && memcmp((*type)->type_named.name.start, "auto", 4) == 0)) {
     *type = arena_alloc(table->program->arena, sizeof(struct Type));
     (*type)->kind = Type_Auto;
     return;
@@ -227,11 +227,38 @@ void resolveType(struct SymbolTable *table, struct Type **type) {
     else if ((*type)->kind == Type_Slice)
       return resolveType(table, &(*type)->type_slice);
 
+    else if ((*type)->kind == Type_Namespace) {
+      struct String *root = &(*type)->type_namespace.parts[0];
+      struct Symbol *symbol = findSymbol(table->scope, root);
+
+      if (symbol == NULL)
+        errorLang(table->program->filename, (*type)->line, (*type)->column, "cannot find name '%.*s'", root->length, root->start);
+      
+      for (int i = 1; i < (*type)->type_namespace.parts_len; i++) {
+        struct String *str = &(*type)->type_namespace.parts[i];
+        symbol = hashmap_get(symbol->symbol_namespace.items, str);
+        if (symbol == NULL)
+          errorLang(table->program->filename, (*type)->line, (*type)->column, "cannot find name '%.*s'", str->length, str->start);
+        if (i < (*type)->type_namespace.parts_len - 1 && symbol->kind != Symbol_Namespace)
+          errorLang(table->program->filename, (*type)->line, (*type)->column, "expected namespace");
+      }
+
+      if (symbol->kind == Symbol_Namespace)
+        errorLang(table->program->filename, (*type)->line, (*type)->column, "cannot use namespace '%.*s' as an expression", symbol->name.length, symbol->name.start);
+
+      if (symbol->kind == Symbol_Struct) {
+        (*type)->kind = Type_Named;
+        (*type)->type_named.name = symbol->name;
+        (*type)->type_named.symbol = symbol;
+      } else *type = symbol->type;
+      return;
+    }
+
     else return;
   }
 
 #define X(pName, str) \
-  else if ((*type)->type_named.length == sizeof(str) - 1 && memcmp((*type)->type_named.start, str, (*type)->type_named.length) == 0) { \
+  else if ((*type)->type_named.name.length == sizeof(str) - 1 && memcmp((*type)->type_named.name.start, str, (*type)->type_named.name.length) == 0) { \
     *(*type) = (struct Type) { \
       .kind = Type_Primitive, \
       .type_primitive = { \
@@ -243,7 +270,7 @@ void resolveType(struct SymbolTable *table, struct Type **type) {
   PRIMITIVE_TYPES
 #undef X
   else {
-    struct Symbol *symbol = findSymbol(table->scope, &(*type)->type_named);
+    struct Symbol *symbol = findSymbol(table->scope, &(*type)->type_named.name);
     if (symbol != NULL && symbol->kind == Symbol_Enum)
       *type = symbol->type;
   } 

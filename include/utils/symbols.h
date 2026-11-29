@@ -2,6 +2,7 @@
 
 #include <utils/literal.h>
 #include <front/semantic.h>
+#include <utils/ir.h>
 
 struct SymbolTable;
 
@@ -49,6 +50,7 @@ struct Symbol {
 
     struct {
       struct Hashmap *items;
+      struct IRType type;
     } symbol_struct;
   };
 };

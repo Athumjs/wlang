@@ -1,4 +1,5 @@
 #include "ir.h"
+#include <utils/error.h>
 #include <utils/numeric.h>
 #include <math.h>
 #include <stdio.h>
@@ -45,14 +46,8 @@ struct IRType resolveTypeIR(struct IRModule *module, struct Type *type, struct A
     t.array.size = type->type_array.expr_resolved;
   }
 
-  else if (type->kind == Type_Named) {
-    t = IRTYPE_NULL;
-    for (int i = 0; i < module->globals_len; i++) {
-      if (module->globals[i].name->length != type->type_named.length) continue;
-      if (memcmp(module->globals[i].name->start, type->type_named.start, type->type_named.length) == 0)
-        t = module->globals[i].type;
-    }
-  }
+  else if (type->kind == Type_Named)
+    t = type->type_named.symbol->symbol_struct.type; 
 
   else if (type->kind == Type_Enum)
     t = resolveTypeIR(module, type->type_enum.type, arena);

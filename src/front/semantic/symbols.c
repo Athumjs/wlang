@@ -83,7 +83,7 @@ void funcSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic) 
 struct Type *newTypeNamed(struct SymbolTable *table, struct String name) {
   struct Type *type = arena_alloc(table->program->arena, sizeof(struct Type));
   type->kind = Type_Named;
-  type->type_named = name;
+  type->type_named.name = name;
   return type;
 }
 
@@ -129,6 +129,7 @@ void enumSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic) 
 void structSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic) {
   struct Type *type = newTypeNamed(table, decl->decl_struct.name);
   struct Symbol *symbol = newSymbol(table, Symbol_Struct, decl->line, decl->column, decl->decl_struct.name, type);
+  type->type_named.symbol = symbol;
   symbol->symbol_struct.items = hashmap_new(table->program->arena, 8);
   for (int i = 0; i < decl->decl_struct.fields_len; i++) {
     struct Field *field = &decl->decl_struct.fields[i];

@@ -155,6 +155,7 @@ void irStruct(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
   if (type.struct_.size % type.struct_.alignment != 0)
     type.struct_.size += type.struct_.alignment - (type.struct_.size % type.struct_.alignment);
 
+  decl->decl_struct.symbol->symbol_struct.type = type;
   int index = module->globals_len++;
   struct IRGlobal global = (struct IRGlobal){
     .name = &decl->decl_struct.name,

@@ -1,5 +1,4 @@
 #pragma once
-
 #include <utils/arena.h>
 #include <utils/literal.h>
 
@@ -24,6 +23,7 @@ enum TypeKind {
   Type_Auto,
   Type_Primitive,
   Type_Named,
+  Type_Namespace,
   Type_Enum,
   Type_Array,
   Type_Pointer,
@@ -40,6 +40,8 @@ enum PrimitiveType {
 
 struct Type {
   enum TypeKind kind;
+  int line;
+  int column;
 
   union {
     struct {
@@ -76,7 +78,17 @@ struct Type {
       struct Type *type;
     } type_typeof;
 
-    struct String type_named;
+    struct {
+      struct String *parts;
+      size_t parts_len;
+      size_t parts_cap;
+    } type_namespace;
+
+    struct {
+      struct String name;
+      struct Symbol *symbol;
+    } type_named;
+
     struct Type *type_slice;
   };
 };

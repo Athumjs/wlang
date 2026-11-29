@@ -49,7 +49,7 @@ void fillStruct(int64_t vl, struct IRType *type, struct Expr *expr, struct MIRCo
 }
 
 struct IRExpr irStructExpr(struct Expr *expr, struct MIRContext *ctx) {
-  struct IRType type = ctx->module->globals[expr->expr_struct.symbol->index].type;
+  struct IRType type = expr->expr_struct.symbol->symbol_struct.type;
   struct IRInstruction *inst = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
   inst->elem_type = type; 
   fillStruct(inst->vl, &type, expr, ctx);
@@ -159,7 +159,7 @@ struct IRExpr irId(struct Expr *expr, struct MIRContext *ctx) {
 
 struct IRExpr irThis(struct Expr *expr, struct MIRContext *ctx) {
   struct IRInstruction *inst = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
-  inst->elem_type = ctx->module->globals[expr->expr_this.symbol->index].type;
+  inst->elem_type = expr->expr_this.symbol->symbol_struct.type;
   addOperandRef(2, 0, inst->elem_type, inst);
 
   inst->operands[inst->operands_len++] = (struct IROperand){

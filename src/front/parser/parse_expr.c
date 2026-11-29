@@ -4,14 +4,18 @@
 
 struct Type *exprType(int *i, struct Tokens *tokens, struct Program *program) {
   struct Type *type = arena_alloc(program->arena, sizeof(struct Type));
+  type->line = tokens->token[*i].line;
+  type->column = tokens->token[*i].column;
 
   if (PEEK() == IDENTIFIER) {
     type->kind = Type_Named;
-    type->type_named = CONSUME(IDENTIFIER).string;
+    type->type_named.name = CONSUME(IDENTIFIER).string;
 
     while (1) {
       if (PEEK() == TOKEN_LBRACKET) {
         struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
+        temp->line = tokens->token[*i].line;
+        temp->column = tokens->token[*i].column;
         temp->kind = Type_Array;
         temp->type_array.base = type;
         CONSUME(TOKEN_LBRACKET);
@@ -22,6 +26,8 @@ struct Type *exprType(int *i, struct Tokens *tokens, struct Program *program) {
 
       else if (PEEK() == TOKEN_ASTERISK) {
         struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
+        temp->line = tokens->token[*i].line;
+        temp->column = tokens->token[*i].column;
         temp->kind = Type_Pointer;
         temp->type_pointer.base = type;
         CONSUME(TOKEN_ASTERISK);
