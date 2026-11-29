@@ -14,9 +14,20 @@ void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
       module->globals = temp;
     }
 
+    struct String *str = arena_alloc(arena, sizeof(struct String));
+    *str = var->name;
+
+    if (!decl->attr.no_mangle) {
+      int len = strlen(module->name) + var->name.length + 5;
+      char *buffer = arena_alloc(arena, len);
+      snprintf(buffer, len, "_W_%s_%.*s", module->name, var->name.length, var->name.start);
+      *str = (struct String){ .start = buffer, .length = len - 1 };
+      var->symbol->name = *str;
+    }
+
     int index = module->globals_len++;
     struct IRGlobal global = (struct IRGlobal){
-      .name = &var->name,
+      .name = str,
       .type = resolveTypeIR(module, var->symbol->type, arena),
       .value = (struct IROperand){
         .kind = Operand_Constant,
@@ -45,10 +56,10 @@ void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
 
         struct String *name = arena_alloc(arena, sizeof(struct String));
         *name = (struct String){
-          .length = getNumCase(module->globals_len) + 2
+          .length = strlen(module->name) + getNumCase(module->globals_len) + 6
         };
         char *str = arena_alloc(arena, name->length);
-        snprintf(str, name->length, "g%ld", module->globals_len);
+        snprintf(str, name->length, "_W_%s_g%ld", module->name, module->globals_len);
         name->start = str;
 
         struct IRGlobal global2 = (struct IRGlobal){
@@ -83,7 +94,7 @@ void irFunc(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
   struct String *str = arena_alloc(arena, sizeof(struct String));
   *str = decl->decl_function.name;
 
-  if (decl->decl_function.name.length != 4 || memcmp(decl->decl_function.name.start, "main", 4) != 0) {
+  if (!decl->attr.no_mangle && (decl->decl_function.name.length != 4 || memcmp(decl->decl_function.name.start, "main", 4) != 0)) {
     int len = strlen(module->name) + decl->decl_function.name.length + 5;
     char *buffer = arena_alloc(arena, len);
     snprintf(buffer, len, "_W_%s_%.*s", module->name, decl->decl_function.name.length, decl->decl_function.name.start);

@@ -303,5 +303,12 @@ struct Decl *parseDecl(int *i, struct Tokens *tokens, struct Program *program) {
   else if (PEEK() == TOKEN_ENUM) return declEnum(i, tokens, program);
   else if (PEEK() == TOKEN_STRUCT) return declStruct(i, tokens, program);
 
+  else if (PEEK() == TOKEN_AT) {
+    struct Attributes attr = parseAttr(i, tokens, program);
+    struct Decl *decl = parseDecl(i, tokens, program);
+    decl->attr = attr;
+    return decl;
+  }
+
   return NULL;
 }

@@ -443,7 +443,7 @@ void buildSlice(struct IROperand *operand, struct Type *type, struct MIRContext 
     .op_type.other = IRTYPE_i64,
     .constant = (struct IRValue){
       .kind = Value_Int,
-      .i = type->type_array.expr_resolved
+      .i = type->type_array.is_string ? type->type_array.expr_resolved - 1 : type->type_array.expr_resolved
     }
   };
 

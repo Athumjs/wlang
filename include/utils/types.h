@@ -51,6 +51,7 @@ struct Type {
       struct Type *base;
       struct Expr *expr;
       int64_t expr_resolved;
+      uint8_t is_string;
     } type_array;
     
     struct {

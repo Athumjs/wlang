@@ -185,8 +185,13 @@ enum DeclKind {
   Decl_Struct
 };
 
+struct Attributes {
+  uint8_t no_mangle;
+};
+
 struct Decl {
   enum DeclKind kind;
+  struct Attributes attr;
   int line;
   int column;
 

@@ -215,10 +215,10 @@ struct IRExpr irLiteral(struct Expr *expr, struct MIRContext *ctx) {
 
     struct String *name = arena_alloc(ctx->arena, sizeof(struct String));
     *name = (struct String){
-      .length = getNumCase(ctx->module->globals_len) + 2
+      .length = strlen(ctx->module->name) + getNumCase(ctx->module->globals_len) + 6
     };
     char *str = arena_alloc(ctx->arena, name->length);
-    snprintf(str, name->length, "g%ld", ctx->module->globals_len);
+    snprintf(str, name->length, "_W_%s_g%ld", ctx->module->name, ctx->module->globals_len);
     name->start = str;
 
     struct IRGlobal global = (struct IRGlobal){

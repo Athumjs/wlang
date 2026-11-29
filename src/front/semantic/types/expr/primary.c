@@ -189,6 +189,7 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
     }
 
     type->kind = Type_Array;
+    type->type_array.is_string = 1;
 
     if (table->scope->varType->kind == Type_Auto) {
       struct Type *typebase = arena_alloc(table->program->arena, sizeof(struct Type));
