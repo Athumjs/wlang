@@ -50,7 +50,10 @@ void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arc
     uint8_t is_float = inst->operands[inst->operands_len - 1].reg >= arch->iregisters_len;
     if (is_float)
       fprintf(file, "  cvt%s2", x86_64_linux_inst_size(inst->operands[0].size, 1));
-    else fprintf(file, "  mov");
+    else {
+      fprintf(file, "  mov");
+      inst->operands[0].size = inst->operands[1].size;
+    }
   }
 
   else if (inst->opcode == LIR_EXT) {

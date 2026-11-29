@@ -1,9 +1,4 @@
-struct Test {
-  set sum(x: int, y: int)
-    return x + y;
-};
-
 set main() {
-  var x: Test;
-  return x.sum(10, 10);
+  var x = (10ULL + 15) & ~15;
+  return x as int;
 }

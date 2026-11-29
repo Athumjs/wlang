@@ -73,7 +73,8 @@ static inline uint8_t isChar(struct Type *type) {
 }
 
 static inline uint8_t canImplicitConvert(struct Type *t1, struct Type *t2) {
-  if (cmpTT(t1, t2)) return 1;
+  if (cmpTT(t1, t2)) return 1; 
+
   if (isFunction(t1) && isFunction(t2))
     return canImplicitConvert(t1->type_function.retType, t2->type_function.retType);
 
@@ -99,6 +100,9 @@ static inline uint8_t canImplicitConvert(struct Type *t1, struct Type *t2) {
     return rankType(t1) <= rankType(t2);
 
   if (t1->kind == Type_Enum && isInteger(t2))
+    return 1;
+
+  if (t1->kind == Type_Primitive && t1->type_primitive.is_constant && isInteger(t2))
     return 1;
 
   return 0;

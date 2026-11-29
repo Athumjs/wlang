@@ -102,6 +102,14 @@ void lir_cast(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct
   if (irinst->opcode == OPCODE_FPTRUNC || irinst->opcode == OPCODE_FPEXT || irinst->opcode == OPCODE_SI2FP || irinst->opcode == OPCODE_UI2FP)
     is_float = 1;
 
+  if (!is_float && sizeOf(&irinst->operands[0].op_type) == sizeOf(&irinst->operands[1].type)) {
+    struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, block, ctx->arena);
+    lir_operand(inst, &irinst->operands[0], ctx);
+    lir_addOperandReg(1, irinst->vl, &irinst->operands[1].type, is_float, inst, ctx);
+    if (irinst->opcode == OPCODE_ZEXT || irinst->opcode == OPCODE_UI2PTR) inst->is_unsigned = 1;
+    return;
+  }
+
   int64_t vl = -1;
   if (irinst->operands[0].kind != Operand_Register) {
     struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, block, ctx->arena);

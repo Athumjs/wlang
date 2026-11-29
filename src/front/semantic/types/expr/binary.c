@@ -100,17 +100,30 @@ struct Type *typeExprBinary(struct SymbolTable *table, struct Expr *expr) {
           tk_names[expr->expr_binary.op], s1.length, s1.start, s2.length, s2.start);
   } 
 
-  if (!cmpTT(right, left)) {
-    struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
-    exp->kind = Expr_Cast;
-    exp->type = right;
-    exp->expr_cast.type = right;
-    exp->expr_cast.value = expr->expr_binary.left;
-    expr->expr_binary.left = exp;
-    expr->type = right;
-    return right;
+  if (!cmpTT(left, right)) {
+    if (canImplicitConvert(left, right) && !isPointer(left)) {
+      struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+      exp->kind = Expr_Cast;
+      exp->type = right;
+      exp->expr_cast.type = right;
+      exp->expr_cast.value = expr->expr_binary.left;
+      expr->expr_binary.left = exp;
+      expr->type = right;
+      return right;
+    } 
+
+    if (canImplicitConvert(right, left) && !isPointer(right)) {
+      struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+      exp->kind = Expr_Cast;
+      exp->type = left;
+      exp->expr_cast.type = left;
+      exp->expr_cast.value = expr->expr_binary.right;
+      expr->expr_binary.right = exp;
+      expr->type = left;
+      return left;
+    }
   }
 
-  expr->type = left;
+  expr->type = isPointer(right) ? right : left;
   return left;
 }
