@@ -273,5 +273,6 @@ void resolveType(struct SymbolTable *table, struct Type **type) {
     struct Symbol *symbol = findSymbol(table->scope, &(*type)->type_named.name);
     if (symbol != NULL && symbol->kind == Symbol_Enum)
       *type = symbol->type;
+    else (*type)->type_named.symbol = symbol;
   } 
 }

@@ -41,8 +41,8 @@ void resolveStruct(struct SymbolTable *table, struct Decl *decl) {
     table->scope->currentStruct = decl->decl_struct.symbol;
     table->scope->expectType = method->retType;
     method->scope = table->scope;
-    for (int i = 0; i < method->params_len; i++)
-        addSymbolParam(table, &method->params[i], 0);
+    for (int j = 0; j < method->params_len; j++)
+        addSymbolParam(table, &method->params[j], 0);
 
     if (method->body->kind == Stmt_Block)
       method->body->stmt_block.scope = table->scope;

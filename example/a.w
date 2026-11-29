@@ -1,9 +1,9 @@
-import std.io;
+struct Test {
+  set sum(x: int, y: int)
+    return x + y;
+};
 
 set main() {
-  var x: std::io::test2 = {
-    num: 10
-  };
-
-  return x.num;
+  var x: Test;
+  return x.sum(10, 10);
 }
