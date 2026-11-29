@@ -118,7 +118,7 @@ struct IRExpr irArray(struct Expr *expr, struct MIRContext *ctx) {
 }
 
 struct IRExpr irId(struct Expr *expr, struct MIRContext *ctx) {
-  struct Symbol *symbol = expr->expr_identifier.symbol;
+  struct Symbol *symbol = expr->kind == Expr_Namespace ? expr->expr_namespace.symbol : expr->expr_identifier.symbol;
   int64_t vl;
 
   if (symbol->kind == Symbol_Function) {

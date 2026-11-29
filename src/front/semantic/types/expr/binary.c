@@ -19,6 +19,17 @@ struct Type *typeExprAssign(struct SymbolTable *table, struct Expr *expr) {
         s1.length, s1.start, s2.length, s2.start);
   }
 
+  if (!cmpTT(right, left)) {
+      struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+      exp->kind = Expr_Cast;
+      exp->type = left;
+      exp->line = expr->line;
+      exp->column = expr->column;
+      exp->expr_cast.value = expr->expr_binary.right;
+      exp->expr_cast.type = left;
+      expr->expr_binary.right = exp;
+  }
+
   expr->expr_binary.right->type = left;
   expr->type = left;
   return left;

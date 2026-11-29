@@ -63,6 +63,7 @@
 #define SYMBOLS \
   X(TOKEN_COMMA, ",") \
   X(TOKEN_COLON, ":") \
+  X(TOKEN_DOUBLE_COLON, "::") \
   X(TOKEN_SEMICOLON, ";") \
   X(TOKEN_DOT, ".") \
   X(TOKEN_ARROW, "=>") \

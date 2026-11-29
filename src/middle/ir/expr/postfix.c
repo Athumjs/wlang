@@ -1,15 +1,17 @@
 #include "expr.h"
+#include <string.h>
 
 struct IRExpr irMember(struct Expr *expr, struct MIRContext *ctx) {
-  if (expr->expr_member.member->expr_identifier.symbol->kind == Symbol_EnumValue)
+  if (expr->expr_member.obj->type->kind != Type_Slice && expr->expr_member.member->expr_identifier.symbol->kind == Symbol_EnumValue)
     return irExpr(expr->expr_member.member->expr_identifier.symbol->symbol_enumvalue.expr, ctx);
 
   struct IRExpr expr_o = irExpr(expr->expr_member.obj, ctx);
   ctx->block = expr_o.block;
 
   struct IRInstruction *inst = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
-  struct IRInstruction *ptr_inst = getInst(ctx->func, expr_o.operand.ref);
-  inst->elem_type = ptr_inst->elem_type.kind == IRTYPEK_NULL ? ptr_inst->type : ptr_inst->elem_type;
+  struct Type *type = expr->expr_member.obj->type;
+  if (type->kind == Type_Pointer) type = type->type_pointer.base;
+  inst->elem_type = resolveTypeIR(ctx->module, type, ctx->arena);
   inst->operands[inst->operands_len++] = expr_o.operand;
 
   inst->operands[inst->operands_len++] = (struct IROperand){
@@ -22,17 +24,24 @@ struct IRExpr irMember(struct Expr *expr, struct MIRContext *ctx) {
     }
   };
 
+  int index = 0;
+
+  if (expr->expr_member.obj->type->kind == Type_Slice) {
+    struct String *str = &expr->expr_member.member->expr_identifier.name;
+    index = memcmp(str->start, "len", 3) == 0 ? 1 : 0;
+  } else index = expr->expr_member.member->expr_identifier.symbol->index;
+
   inst->operands[inst->operands_len++] = (struct IROperand){
     .kind = Operand_Constant,
     .op_type.kind = IRTYPEK_OTHER,
     .op_type.other = IRTYPE_i32,
     .constant = (struct IRValue){
       .kind = Value_Int,
-      .i = expr->expr_member.member->expr_identifier.symbol->index
+      .i = index
     }
   };
 
-  if (expr->type->kind == Type_Array || expr->type->kind == Type_Named) {
+  if (expr->type->kind == Type_Array || expr->type->kind == Type_Named || expr->type->kind == Type_Slice) {
     return (struct IRExpr){
       .operand = (struct IROperand){
         .kind = Operand_Register,
@@ -139,6 +148,7 @@ struct IRExpr irCall(struct Expr *expr, struct MIRContext *ctx) {
   for (int i = 0; i < expr->expr_call.args_len; i++) {
     struct IRExpr expr_a = irExpr(expr->expr_call.args[i], ctx);
     ctx->block = expr_a.block;
+    struct Type *type = expr->expr_call.callee->type->type_function.params[i];
     operand.call.args[operand.call.args_len++] = expr_a.operand;
   }
 

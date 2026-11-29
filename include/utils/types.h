@@ -28,7 +28,8 @@ enum TypeKind {
   Type_Array,
   Type_Pointer,
   Type_Function,
-  Type_Typeof
+  Type_Typeof,
+  Type_Slice
 };
 
 enum PrimitiveType {
@@ -75,6 +76,7 @@ struct Type {
     } type_typeof;
 
     struct String type_named;
+    struct Type *type_slice;
   };
 };
 

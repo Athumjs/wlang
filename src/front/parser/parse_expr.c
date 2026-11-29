@@ -205,9 +205,32 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
   }
 
   else if (PEEK() == IDENTIFIER) {
+    struct String str = CONSUME(IDENTIFIER).string;
+
+    if (PEEK() == TOKEN_DOUBLE_COLON) {
+      struct Expr *expr = newExpr(i, tokens, program, Expr_Namespace);
+      expr->expr_namespace.parts = arena_alloc(program->arena, 2 * sizeof(struct String));
+      expr->expr_namespace.parts_cap = 2;
+      expr->expr_namespace.parts_len = 1;
+      expr->expr_namespace.parts[0] = str;
+
+      while (PEEK() == TOKEN_DOUBLE_COLON) {
+        CONSUME(TOKEN_DOUBLE_COLON);
+        if (expr->expr_namespace.parts_len == expr->expr_namespace.parts_cap) {
+          size_t oldCap = expr->expr_namespace.parts_cap;
+          expr->expr_namespace.parts_cap *= 2;
+          struct String *temp = arena_alloc(program->arena, expr->expr_namespace.parts_cap * sizeof(struct String));
+          memcpy(temp, expr->expr_namespace.parts, oldCap * sizeof(struct String));
+          expr->expr_namespace.parts = temp;
+        }
+        expr->expr_namespace.parts[expr->expr_namespace.parts_len++] = CONSUME(IDENTIFIER).string;
+      }
+
+      return expr;
+    }
+
     struct Expr *expr = newExpr(i, tokens, program, Expr_Identifier);
-    expr->expr_identifier.name = CONSUME(IDENTIFIER).string;
-    expr->expr_identifier.symbol = NULL;
+    expr->expr_identifier.name = str;
     return expr;
   }
 

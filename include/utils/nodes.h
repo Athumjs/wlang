@@ -82,6 +82,7 @@ enum ExprKind {
   Expr_Literal,
   Expr_This,
   Expr_Identifier,
+  Expr_Namespace,
   Expr_Sizeof
 };
 
@@ -164,6 +165,13 @@ struct Expr {
       struct Symbol *symbol;
     } expr_identifier;
 
+    struct {
+      struct String *parts;
+      size_t parts_len;
+      size_t parts_cap;
+      struct Symbol *symbol;
+    } expr_namespace;
+
     struct Type *expr_sizeof;
   };
 };
@@ -213,6 +221,7 @@ struct Decl {
       struct Stmt *body;
       struct Scope *scope;
       uint8_t is_extern;
+      struct Symbol *symbol;
     } decl_function;
 
     struct {

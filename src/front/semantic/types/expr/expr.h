@@ -82,6 +82,9 @@ static inline uint8_t canImplicitConvert(struct Type *t1, struct Type *t2) {
 
   if (isArray(t1) && isPointer(t2))
     return canImplicitConvert(t1->type_array.base, t2->type_pointer.base);
+
+  if (isArray(t1) && t2->kind == Type_Slice)
+    return canImplicitConvert(t1->type_array.base, t2->type_slice);
   
   if (isPointer(t1) && isArray(t2))
     return canImplicitConvert(t1->type_pointer.base, t2->type_array.base);

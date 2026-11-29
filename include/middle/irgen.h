@@ -4,6 +4,7 @@
 #include <front/parser.h>
 
 struct IRModule {
+  char *name;
   struct IRGlobal *globals;
   size_t globals_len;
   size_t globals_cap;

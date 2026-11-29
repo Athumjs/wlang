@@ -1,5 +1,6 @@
 #include "../../semantic.h"
 #include "expr.h"
+#include <string.h>
 #include <utils/hashmap.h>
 #include <utils/error.h>
 
@@ -15,8 +16,10 @@ struct Type *typeExprCall(struct SymbolTable *table, struct Expr *expr) {
           callee->type_function.params_len, expr->expr_call.args_len);
   }
 
+  struct Type *prev = table->scope->varType;
   for (int i = 0; i < callee->type_function.params_len; i++) {
     struct Type *param = callee->type_function.params[i];
+    table->scope->varType = param;
     struct Type *arg = typeExpr(table, expr->expr_call.args[i]);
 
     if (arg->kind == Type_Auto) {
@@ -31,8 +34,18 @@ struct Type *typeExprCall(struct SymbolTable *table, struct Expr *expr) {
           s1.length, s1.start, s2.length, s2.start);
     }
 
-    expr->expr_call.args[i]->type = param;
+    if (!cmpTT(arg, param)) {
+      struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+      exp->kind = Expr_Cast;
+      exp->type = param;
+      exp->line = expr->expr_call.args[i]->line;
+      exp->column = expr->expr_call.args[i]->column;
+      exp->expr_cast.value = expr->expr_call.args[i];
+      exp->expr_cast.type = param;
+      expr->expr_call.args[i] = exp;
+    }
   }
+  table->scope->varType = prev;
 
   expr->type = callee->type_function.retType;
   return callee->type_function.retType;
@@ -40,8 +53,27 @@ struct Type *typeExprCall(struct SymbolTable *table, struct Expr *expr) {
 
 struct Type *typeExprMember(struct SymbolTable *table, struct Expr *expr) {
   typeExpr(table, expr->expr_member.obj);
-  struct Symbol *obj = resolveExpr(table, expr->expr_member.obj);
 
+  if (expr->expr_member.obj->type->kind == Type_Slice) {
+    if (expr->expr_member.member->expr_identifier.name.length == 3 &&
+        memcmp(expr->expr_member.member->expr_identifier.name.start, "ptr", 3) == 0) {
+      expr->type = arena_alloc(table->program->arena, sizeof(struct Type));
+      expr->type->kind = Type_Pointer;
+      expr->type->type_pointer.base = expr->expr_member.obj->type->type_slice;
+      return expr->type;
+    }
+
+    if (expr->expr_member.member->expr_identifier.name.length == 3 &&
+        memcmp(expr->expr_member.member->expr_identifier.name.start, "len", 3) == 0) {
+      expr->type = typePrimitive(table, Primitive_Ulong);
+      return expr->type;
+    }
+
+    errorLang(table->program->filename, expr->line, expr->column, "no member named '%.*s' in slice",
+        expr->expr_member.member->expr_identifier.name.length, expr->expr_member.member->expr_identifier.name.start);
+  }
+
+  struct Symbol *obj = resolveExpr(table, expr->expr_member.obj);
   struct Symbol *member = NULL;
   if (obj->kind == Symbol_Variable) {
     struct Symbol *symbol = findSymbol(table->scope, &expr->expr_member.obj->type->type_named);
@@ -65,11 +97,12 @@ struct Type *typeExprIndex(struct SymbolTable *table, struct Expr *expr) {
     errorLang(table->program->filename, expr->line, expr->column, "array subscript is not a integer");
   }
 
-  if (base->kind == Type_Array) {
+  if (base->kind == Type_Array)
     expr->type = base->type_array.base;
-  } else {
+  else if (base->kind == Type_Slice)
+    expr->type = base->type_slice;
+  else
     expr->type = base->type_pointer.base;
-  }
 
   return expr->type;
 }

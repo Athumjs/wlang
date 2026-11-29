@@ -15,5 +15,6 @@ struct Symbol *resolveExpr(struct SymbolTable *table, struct Expr *expr) {
   else if (expr->kind == Expr_Array) return resolveExprArray(table, expr);
   else if (expr->kind == Expr_This) return resolveExprThis(table, expr);
   else if (expr->kind == Expr_Identifier) return resolveExprIdentifier(table, expr);
+  else if (expr->kind == Expr_Namespace) return resolveExprNamespace(table, expr);
   return NULL;
 }

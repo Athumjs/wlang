@@ -1,5 +1,6 @@
 #include "back/backs.h"
 #include <stdlib.h>
+#include <string.h>
 #include <utils/error.h>
 #include <stdio.h>
 
@@ -40,6 +41,14 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
   table.loop = 0;
 
   struct IRModule ir = {0};
+  int len = strlen(path);
+  ir.name = arena_alloc(arena, len + 1);
+  memcpy(ir.name, path, len + 1);
+  for (int i = 0; ir.name[i] != '\0'; i++)
+    if (ir.name[i] == '/') ir.name[i] = '_';
+  char *last_dot = strrchr(ir.name, '.');
+  if (last_dot != NULL)
+    *last_dot = '\0';
   ir.globals_cap = 4;
   ir.globals = arena_alloc(arena, ir.globals_cap * sizeof(struct IRGlobal));
   ir.globals_len = 0;

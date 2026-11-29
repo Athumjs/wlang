@@ -69,7 +69,17 @@ struct Type *typeExprStruct(struct SymbolTable *table, struct Expr *expr) {
       errorLang(table->program->filename, f1->line, f1->column, "type '%.*s' is not assignable to type '%.*s'",
           t1.length, t1.start, t2.length, t2.start);
     }
-    f1->expr->type = f2->type;
+
+    if (!cmpTT(value, f2->type)) {
+      struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+      exp->kind = Expr_Cast;
+      exp->type = f2->type;
+      exp->line = f1->line;
+      exp->column = f1->column;
+      exp->expr_cast.value = f1->expr;
+      exp->expr_cast.type = f2->type;
+      f1->expr = exp;
+    }
   }
 
   expr->type = table->scope->varType;
@@ -171,7 +181,7 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
       return expr->type;
     }
 
-    if (table->scope->varType->kind != Type_Array && table->scope->varType->kind != Type_Auto) {
+    if (table->scope->varType->kind != Type_Array && table->scope->varType->kind != Type_Auto && table->scope->varType->kind != Type_Slice) {
       type->kind = Type_Pointer;
       type->type_pointer.base = typePrimitive(table, Primitive_Char);
       expr->type = type;
@@ -219,7 +229,7 @@ struct Type *typeExprThis(struct SymbolTable *table, struct Expr *expr) {
 }
 
 struct Type *typeExprIdentifier(struct SymbolTable *table, struct Expr *expr) {
-  struct Symbol *symbol = findSymbol(table->scope, &expr->expr_identifier.name);
+  struct Symbol *symbol = expr->kind == Expr_Namespace ? expr->expr_namespace.symbol : expr->expr_identifier.symbol;
   expr->type = symbol->type;
   return symbol->type;
 }

@@ -6,7 +6,7 @@
 struct SymbolTable;
 
 enum SymbolKind {
-  Symbol_Primitive,
+  Symbol_Namespace,
   Symbol_Variable,
   Symbol_Function,
   Symbol_Enum,
@@ -25,6 +25,10 @@ struct Symbol {
   int column;
 
   union {
+    struct {
+      struct Hashmap *items;
+    } symbol_namespace;
+
     struct {
       uint8_t isConst;
     } symbol_variable;

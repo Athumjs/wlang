@@ -80,7 +80,18 @@ void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
 
 void irFunc(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
   if (decl->decl_function.is_extern) return;
-  struct IRFunction *func = newFunc(&decl->decl_function.name, decl->decl_function.params_len, &decl->decl_function.params, module, arena);
+  struct String *str = arena_alloc(arena, sizeof(struct String));
+  *str = decl->decl_function.name;
+
+  if (decl->decl_function.name.length != 4 || memcmp(decl->decl_function.name.start, "main", 4) != 0) {
+    int len = strlen(module->name) + decl->decl_function.name.length + 5;
+    char *buffer = arena_alloc(arena, len);
+    snprintf(buffer, len, "_W_%s_%.*s", module->name, decl->decl_function.name.length, decl->decl_function.name.start);
+    *str = (struct String){ .start = buffer, .length = len - 1 };
+    decl->decl_function.symbol->name = *str;
+  }
+
+  struct IRFunction *func = newFunc(str, decl->decl_function.params_len, &decl->decl_function.params, module, arena);
 
   struct MIRContext ctx = {
     module,
@@ -150,13 +161,10 @@ void irStruct(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
   for (int i = 0; i < decl->decl_struct.methods_len; i++) {
     struct Method *method = &decl->decl_struct.methods[i];
     struct String *name = arena_alloc(arena, sizeof(struct String));
-    int len = method->name.length + getNumCase(module->functions_len) + 1;
+    int len = strlen(module->name) + decl->decl_struct.name.length + method->name.length + 6;
     char *buffer = arena_alloc(arena, len);
-    snprintf(buffer, len, "%.*s%ld", method->name.length, method->name.start, module->functions_len);
-    *name = (struct String){
-      .start = buffer,
-      .length = len
-    };
+    snprintf(buffer, len, "_W_%s_%.*s_%.*s", module->name, decl->decl_struct.name.length, decl->decl_struct.name.start, method->name.length, method->name.start);
+    *name = (struct String){ .start = buffer, .length = len - 1 };
     struct IRFunction *func = newFunc(name, 0, &method->params, module, arena);
     struct Symbol *symbol = hashmap_get(decl->decl_struct.symbol->symbol_struct.items, &method->name);
     symbol->name = *name;

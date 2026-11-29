@@ -96,6 +96,16 @@ struct String getType(struct Type *type, struct Arena *arena) {
     };
   }
 
+  if (type->kind == Type_Slice) {
+    struct String str = getType(type->type_slice, arena);
+    char *start = arena_alloc(arena, str.length + 3);
+    snprintf(start, str.length + 3, "[]%.*s", str.length, str.start);
+    return (struct String){
+      .start = start,
+      .length = str.length + 2
+    };
+  }
+
   if (type->kind == Type_Pointer) {
     struct String str = getType(type->type_pointer.base, arena);
     char *start = arena_alloc(arena, str.length + 2);
@@ -107,6 +117,9 @@ struct String getType(struct Type *type, struct Arena *arena) {
       .length = str.length + 1
     };
   }
+
+  if (type->kind == Type_Typeof)
+    return getType(type->type_typeof.type, arena);
 
   int length = 6;
   for (int i = 0; i < type->type_function.params_len; i++) {
@@ -174,6 +187,9 @@ uint8_t cmpTT(struct Type *t1, struct Type *t2) {
     return 1;
   }
 
+  if (t1->kind == Type_Slice)
+    return cmpTT(t1->type_slice, t2->type_slice);
+
   return 0;
 }
 
@@ -207,6 +223,9 @@ void resolveType(struct SymbolTable *table, struct Type **type) {
       (*type)->type_typeof.type = t;
       return;
     }
+
+    else if ((*type)->kind == Type_Slice)
+      return resolveType(table, &(*type)->type_slice);
 
     else return;
   }

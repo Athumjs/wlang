@@ -32,6 +32,17 @@ void typeVar(struct SymbolTable *table, struct Decl *decl) {
             s1.length, s1.start, s2.length, s2.start);
       }
 
+      if (!cmpTT(ret, var->type)) {
+        struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+        exp->kind = Expr_Cast;
+        exp->type = var->type;
+        exp->line = var->line;
+        exp->column = var->column;
+        exp->expr_cast.value = var->expr;
+        exp->expr_cast.type = var->type;
+        var->expr = exp;
+      }
+
       if (var->type->kind == Type_Array) {
         struct Symbol *lvalue = findSymbol(table->scope, &var->name);
         lvalue->type = ret;

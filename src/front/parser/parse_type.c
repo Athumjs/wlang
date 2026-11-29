@@ -13,30 +13,7 @@ struct Type *parseType(int *i, struct Tokens *tokens, struct Program *program) {
     }
 
     type->kind = Type_Named;
-    type->type_named = str;
-    
-    while (1) {
-      if (PEEK() == TOKEN_LBRACKET) {
-        struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
-        temp->kind = Type_Array;
-        temp->type_array.base = type;
-        CONSUME(TOKEN_LBRACKET);
-        if (PEEK() != TOKEN_RBRACKET) temp->type_array.expr = parseExpr(i, tokens, program);
-        else temp->type_array.expr = NULL;
-        CONSUME(TOKEN_RBRACKET);
-        type = temp;
-      }
-
-      else if (PEEK() == TOKEN_ASTERISK) {
-        struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
-        temp->kind = Type_Pointer;
-        temp->type_pointer.base = type;
-        CONSUME(TOKEN_ASTERISK);
-        type = temp;
-      }
-
-      else break;
-    }
+    type->type_named = str;  
   }
 
   else if (PEEK() == TOKEN_LPAREN) {
@@ -68,6 +45,36 @@ struct Type *parseType(int *i, struct Tokens *tokens, struct Program *program) {
     CONSUME(TOKEN_RPAREN);
     CONSUME(TOKEN_ARROW);
     type->type_function.retType = parseType(i, tokens, program);
+  }
+
+  else if (PEEK() == TOKEN_LBRACKET) {
+    type->kind = Type_Slice;
+    CONSUME(TOKEN_LBRACKET);
+    CONSUME(TOKEN_RBRACKET);
+    type->type_slice = parseType(i, tokens, program);
+  }
+
+  while (1) {
+    if (PEEK() == TOKEN_LBRACKET) {
+      struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
+      temp->kind = Type_Array;
+      temp->type_array.base = type;
+      CONSUME(TOKEN_LBRACKET);
+      if (PEEK() != TOKEN_RBRACKET) temp->type_array.expr = parseExpr(i, tokens, program);
+      else temp->type_array.expr = NULL;
+      CONSUME(TOKEN_RBRACKET);
+      type = temp;
+    }
+
+    else if (PEEK() == TOKEN_ASTERISK) {
+      struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
+      temp->kind = Type_Pointer;
+      temp->type_pointer.base = type;
+      CONSUME(TOKEN_ASTERISK);
+      type = temp;
+    }
+
+    else break;
   }
 
   return type;

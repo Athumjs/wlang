@@ -1,9 +1,11 @@
 #include "semantic.h"
+#include <string.h>
 #include <utils/error.h>
 #include <utils/hashmap.h>
 
 struct Symbol *newSymbol(struct SymbolTable *table, enum SymbolKind k, int l, int c, struct String n, struct Type *t) {
   struct Symbol *symbol = arena_alloc(table->program->arena, sizeof(struct Symbol));
+  memset(symbol, 0, sizeof(struct Symbol));
   symbol->kind = k;
   symbol->line = l;
   symbol->column = c;
@@ -58,8 +60,8 @@ struct Type *newTypeFunc(struct SymbolTable *table, struct Type **t, int pl, str
   for (int i = 0; i < type->type_function.params_len; i++) {
     resolveType(table, &ps[i].type);
 
-    if (ps[i].type->kind == Type_Auto)
-      errorLang(table->program->filename, ps[i].line, ps[i].column, "parameters must have explicit types");
+    if (ps[i].type->kind == Type_Array && ps[i].type->type_array.expr == NULL)
+      errorLang(table->program->filename, ps[i].line, ps[i].column, "use slice '[]int' or fixed size 'int[N]' in function parameters");
 
     type->type_function.params[i] = ps[i].type;
   }
@@ -73,6 +75,7 @@ void funcSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic) 
   symbol->symbol_function.params = decl->decl_function.params;
   symbol->symbol_function.params_len = decl->decl_function.params_len;
   symbol->symbol_function.is_extern = decl->decl_function.is_extern;
+  decl->decl_function.symbol = symbol;
   addSymbol(table, symbol);
   if (isPublic) hashmap_set(table->exports, &decl->decl_function.name, symbol, table->program->arena);
 }
@@ -130,10 +133,6 @@ void structSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic
   for (int i = 0; i < decl->decl_struct.fields_len; i++) {
     struct Field *field = &decl->decl_struct.fields[i];
     resolveType(table, &field->type);
-
-    if (field->type->kind == Type_Auto)
-      errorLang(table->program->filename, decl->line, decl->column, "struct fields must have explicit types");
-
     struct Symbol *fSymbol = newSymbol(table, Symbol_Variable, field->line, field->column, field->name, field->type);
     fSymbol->symbol_variable.isConst = 0;
     fSymbol->index = i;

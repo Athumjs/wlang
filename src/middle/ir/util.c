@@ -60,6 +60,19 @@ struct IRType resolveTypeIR(struct IRModule *module, struct Type *type, struct A
   else if (type->kind == Type_Typeof)
     t = resolveTypeIR(module, type->type_typeof.type, arena);
 
+  else if (type->kind == Type_Slice) {
+    t.kind = IRTYPEK_STRUCT;
+    t.struct_.types = arena_alloc(arena, 2 * sizeof(struct IRType));
+    t.struct_.types[0] = (struct IRType){ .kind = IRTYPEK_OTHER, .other = IRTYPE_ptr };
+    t.struct_.types[1] = (struct IRType){ .kind = IRTYPEK_OTHER, .other = IRTYPE_i64 };
+    t.struct_.types_len = 2;
+    t.struct_.offsets = arena_alloc(arena, 2 * sizeof(size_t));
+    t.struct_.offsets[0] = 0;
+    t.struct_.offsets[1] = 8;
+    t.struct_.alignment = 8;
+    t.struct_.size = 16;
+  }
+
   return t;
 }
 
@@ -364,4 +377,81 @@ struct IRInstruction *getInst(struct IRFunction *func, int64_t vl) {
     }
   }
   return NULL;
+}
+
+void buildSlice(struct IROperand *operand, struct Type *type, struct MIRContext *ctx) {
+  struct Type slice_type = { .kind = Type_Slice, .type_slice = type->type_array.base };
+  struct IRInstruction *inst = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
+  inst->elem_type = resolveTypeIR(ctx->module, &slice_type, ctx->arena);
+  struct IRInstruction *gep = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
+  gep->elem_type = inst->elem_type;
+  addOperandRef(2, inst->vl, inst->elem_type, gep);
+
+  gep->operands[gep->operands_len++] = (struct IROperand){
+    .kind = Operand_Constant,
+    .op_type.kind = IRTYPEK_OTHER,
+    .op_type.other = IRTYPE_i32,
+    .constant = (struct IRValue){
+      .kind = Value_Int,
+      .i = 0
+    }
+  };
+
+  gep->operands[gep->operands_len++] = (struct IROperand){
+    .kind = Operand_Constant,
+    .op_type.kind = IRTYPEK_OTHER,
+    .op_type.other = IRTYPE_i32,
+    .constant = (struct IRValue){
+      .kind = Value_Int,
+      .i = 0
+    }
+  };
+
+  struct IRInstruction *store = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+  store->operands[store->operands_len++] = *operand;
+  addOperandRef(2, gep->vl, gep->type, store);
+
+  struct IRInstruction *gep2 = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
+  gep2->elem_type = inst->elem_type;
+  addOperandRef(2, inst->vl, inst->elem_type, gep2);
+
+  gep2->operands[gep2->operands_len++] = (struct IROperand){
+    .kind = Operand_Constant,
+    .op_type.kind = IRTYPEK_OTHER,
+    .op_type.other = IRTYPE_i32,
+    .constant = (struct IRValue){
+      .kind = Value_Int,
+      .i = 0
+    }
+  };
+
+  gep2->operands[gep2->operands_len++] = (struct IROperand){
+    .kind = Operand_Constant,
+    .op_type.kind = IRTYPEK_OTHER,
+    .op_type.other = IRTYPE_i32,
+    .constant = (struct IRValue){
+      .kind = Value_Int,
+      .i = 1
+    }
+  };
+
+  struct IRInstruction *store2 = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+
+  store2->operands[store2->operands_len++] = (struct IROperand){
+    .kind = Operand_Constant,
+    .op_type.kind = IRTYPEK_OTHER,
+    .op_type.other = IRTYPE_i64,
+    .constant = (struct IRValue){
+      .kind = Value_Int,
+      .i = type->type_array.expr_resolved
+    }
+  };
+
+  addOperandRef(2, gep2->vl, gep2->type, store2);
+
+  *operand = (struct IROperand){
+    .kind = Operand_Register,
+    .op_type = IRTYPE_PTR,
+    .ref = inst->vl
+  };
 }

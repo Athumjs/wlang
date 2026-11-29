@@ -2,6 +2,13 @@
 #include <utils/numeric.h>
 
 struct IRExpr irCast(struct Expr *expr, struct MIRContext *ctx) {
+  if (expr->expr_cast.type->kind == Type_Slice && expr->expr_cast.value->type->kind == Type_Array) {
+    struct IRExpr expr_o = irExpr(expr->expr_cast.value, ctx);
+    ctx->block = expr_o.block;
+    buildSlice(&expr_o.operand, expr->expr_cast.value->type, ctx);
+    return expr_o;
+  }
+
   enum IROpcode opc = OPCODE_TRUNC;
 
   if (isFloating(expr->expr_cast.type)) {

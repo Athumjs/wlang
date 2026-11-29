@@ -57,6 +57,7 @@ void sealBlock(struct Hashmap *hmap, struct IRBasicBlock *block, struct Arena *a
 struct String getName(struct String *str, int block_index, struct Arena *arena);
 struct IRValue irNumber(struct Expr *expr);
 struct IRValue irValueGlobal(struct Expr *expr, struct Arena *arena);
+void buildSlice(struct IROperand *operand, struct Type *type, struct MIRContext *ctx);
 
 // print.c
 void showIR(struct IRModule *ir);

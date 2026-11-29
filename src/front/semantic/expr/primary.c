@@ -123,3 +123,29 @@ struct Symbol *resolveExprIdentifier(struct SymbolTable *table, struct Expr *exp
 
   return symbol;
 }
+
+struct Symbol *resolveExprNamespace(struct SymbolTable *table, struct Expr *expr) {
+  struct String *root = &expr->expr_namespace.parts[0];
+  struct Symbol *symbol = findSymbol(table->scope, root);
+
+  if (symbol == NULL)
+    errorLang(table->program->filename, expr->line, expr->column, "cannot find name '%.*s'", root->length, root->start);
+
+  if (expr->expr_namespace.parts_len > 1 && symbol->kind != Symbol_Namespace)
+    errorLang(table->program->filename, expr->line, expr->column, "expected a namespace before '::'");
+
+  for (int i = 1; i < expr->expr_namespace.parts_len; i++) {
+    struct String *str = &expr->expr_namespace.parts[i];
+    symbol = hashmap_get(symbol->symbol_namespace.items, str);
+    if (symbol == NULL)
+      errorLang(table->program->filename, expr->line, expr->column, "cannot find name '%.*s'", str->length, str->start);
+    if (i < expr->expr_namespace.parts_len - 1 && symbol->kind != Symbol_Namespace)
+      errorLang(table->program->filename, expr->line, expr->column, "expected namespace");
+  }
+
+  if (symbol->kind == Symbol_Namespace)
+    errorLang(table->program->filename, expr->line, expr->column, "cannot use namespace '%.*s' as an expression", symbol->name.length, symbol->name.start);
+
+  expr->expr_namespace.symbol = symbol;
+  return symbol;
+}

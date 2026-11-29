@@ -30,6 +30,7 @@ struct Symbol *resolveExprStruct(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprArray(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprThis(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprIdentifier(struct SymbolTable *table, struct Expr *expr);
+struct Symbol *resolveExprNamespace(struct SymbolTable *table, struct Expr *expr);
 
 // symbols.c
 void resolveSymbols(struct SymbolTable *table);
