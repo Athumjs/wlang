@@ -1,4 +1,9 @@
+extern set malloc(size: ulong): *auto;
+
+var x: *int = 0 as *int;
+
 set main() {
-  var x = (10ULL + 15) & ~15;
-  return x as int;
+  x = malloc(sizeof int);
+  *x = 10;
+  return *x;
 }

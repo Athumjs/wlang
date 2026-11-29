@@ -1,6 +1,13 @@
 #include "x86_64_linux.h"
 
 void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arch) {
+  uint8_t is_float = 0;
+  for (int i = 0; i < inst->operands_len; i++) {
+    if (inst->operands[i].kind != LIR_Register || inst->operands[i].reg < arch->iregisters_len) continue;
+    is_float = 1;
+    break;
+  }
+
   if (inst->opcode == LIR_COPY) fprintf(file, "  mov");
   else if (inst->opcode == LIR_LOAD) fprintf(file, "  lea");
   else if (inst->opcode == LIR_ADD) fprintf(file, "  add");
@@ -47,7 +54,6 @@ void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arc
   }
 
   else if (inst->opcode == LIR_TRUNC) {
-    uint8_t is_float = inst->operands[inst->operands_len - 1].reg >= arch->iregisters_len;
     if (is_float)
       fprintf(file, "  cvt%s2", x86_64_linux_inst_size(inst->operands[0].size, 1));
     else {
@@ -57,7 +63,6 @@ void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arc
   }
 
   else if (inst->opcode == LIR_EXT) {
-    uint8_t is_float = inst->operands[inst->operands_len - 1].reg >= arch->iregisters_len;
     if (is_float)
       fprintf(file, "  cvt%s2", x86_64_linux_inst_size(inst->operands[0].size, 1));
     else fprintf(file, "  mov%s%s", inst->is_unsigned ? "z" : "s", x86_64_linux_inst_size(inst->operands[0].size, 0));
@@ -84,8 +89,7 @@ void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arc
     x86_64_linux_extension(inst->target_extension, inst->operands[inst->operands_len - 1].size, file);
     return;
   }
-
-  uint8_t is_float = inst->operands[inst->operands_len - 1].reg >= arch->iregisters_len;
+ 
   fprintf(file, "%s ", x86_64_linux_inst_size(inst->operands[inst->operands_len - 1].size, is_float));
   for (int i = 0; i < inst->operands_len; i++) {
     if (i > 0) fprintf(file, ", ");
