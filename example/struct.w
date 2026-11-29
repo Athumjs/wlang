@@ -1,5 +1,5 @@
 struct People {
-  name: char*;
+  name: *char;
   old: int;
 
   set showOld() {

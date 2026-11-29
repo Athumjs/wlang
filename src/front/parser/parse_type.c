@@ -78,6 +78,12 @@ struct Type *parseType(int *i, struct Tokens *tokens, struct Program *program) {
     type->type_slice = parseType(i, tokens, program);
   }
 
+  else if (PEEK() == TOKEN_ASTERISK) {
+    type->kind = Type_Pointer;
+    CONSUME(TOKEN_ASTERISK);
+    type->type_pointer.base = parseType(i, tokens, program);
+  }
+
   while (1) {
     if (PEEK() == TOKEN_LBRACKET) {
       struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
@@ -90,17 +96,7 @@ struct Type *parseType(int *i, struct Tokens *tokens, struct Program *program) {
       else temp->type_array.expr = NULL;
       CONSUME(TOKEN_RBRACKET);
       type = temp;
-    }
-
-    else if (PEEK() == TOKEN_ASTERISK) {
-      struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
-      temp->line = tokens->token[*i].line;
-      temp->column = tokens->token[*i].column;
-      temp->kind = Type_Pointer;
-      temp->type_pointer.base = type;
-      CONSUME(TOKEN_ASTERISK);
-      type = temp;
-    }
+    } 
 
     else break;
   }
