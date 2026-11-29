@@ -95,17 +95,24 @@ void lir_cast(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct
       irinst->opcode == OPCODE_PTR2INT)
     opc = LIR_TRUNC;
   else if (irinst->opcode == OPCODE_SEXT || irinst->opcode == OPCODE_ZEXT ||
-      irinst->opcode == OPCODE_SI2PTR || irinst->opcode == OPCODE_UI2PTR)
+      irinst->opcode == OPCODE_SI2PTR || irinst->opcode == OPCODE_UI2PTR ||
+      irinst->opcode == OPCODE_FPEXT)
     opc = LIR_EXT;
 
-  uint8_t is_float = 0;
-  if (irinst->opcode == OPCODE_FPTRUNC || irinst->opcode == OPCODE_FPEXT || irinst->opcode == OPCODE_SI2FP || irinst->opcode == OPCODE_UI2FP)
-    is_float = 1;
+  uint8_t org_float = 0;
+  uint8_t dst_float = 0;
+  if (irinst->opcode == OPCODE_FPTRUNC || irinst->opcode == OPCODE_FPEXT) {
+    org_float = 1;
+    dst_float = 1;
+  } else if (irinst->opcode == OPCODE_SI2FP || irinst->opcode == OPCODE_UI2FP)
+    dst_float = 1;
+  else if (irinst->opcode == OPCODE_FP2SI || irinst->opcode == OPCODE_FP2UI)
+    org_float = 1;
 
-  if (!is_float && sizeOf(&irinst->operands[0].op_type) == sizeOf(&irinst->operands[1].type)) {
+  if (!org_float && !dst_float && sizeOf(&irinst->operands[0].op_type) == sizeOf(&irinst->operands[1].type)) {
     struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, block, ctx->arena);
     lir_operand(inst, &irinst->operands[0], ctx);
-    lir_addOperandReg(1, irinst->vl, &irinst->operands[1].type, is_float, inst, ctx);
+    lir_addOperandReg(1, irinst->vl, &irinst->operands[1].type, org_float, inst, ctx);
     if (irinst->opcode == OPCODE_ZEXT || irinst->opcode == OPCODE_UI2PTR) inst->is_unsigned = 1;
     return;
   }
@@ -114,15 +121,15 @@ void lir_cast(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct
   if (irinst->operands[0].kind != Operand_Register) {
     struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, block, ctx->arena);
     lir_operand(inst, &irinst->operands[0], ctx);
-    lir_addOperandReg(1, -1, &irinst->operands[0].op_type, is_float, inst, ctx);
+    lir_addOperandReg(1, -1, &irinst->operands[0].op_type, org_float, inst, ctx);
     vl = inst->operands[1].reg;
   }
 
   struct LIRInstruction *inst = lir_newInst(opc, 2, block, ctx->arena);
   if (vl != -1)
-    lir_addOperandReg(1, vl, &irinst->operands[0].op_type, is_float, inst, ctx);
+    lir_addOperandReg(1, vl, &irinst->operands[0].op_type, org_float, inst, ctx);
   else lir_operand(inst, &irinst->operands[0], ctx);
-  lir_addOperandReg(1, irinst->vl, &irinst->operands[1].type, is_float, inst, ctx);
+  lir_addOperandReg(1, irinst->vl, &irinst->operands[1].type, dst_float, inst, ctx);
   if (irinst->opcode == OPCODE_ZEXT || irinst->opcode == OPCODE_UI2PTR) inst->is_unsigned = 1;
 }
 

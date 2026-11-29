@@ -14,10 +14,11 @@ struct Symbol *newSymbol(struct SymbolTable *table, enum SymbolKind k, int l, in
   return symbol;
 }
 
-void addSymbolVar(struct SymbolTable *table, struct Var *var, uint8_t isConst, uint8_t isPublic) {
+void addSymbolVar(struct SymbolTable *table, struct Var *var, uint8_t isConst, uint8_t isPublic, uint8_t is_extern) {
   resolveType(table, &var->type);
   struct Symbol *symbol = newSymbol(table, Symbol_Variable, var->line, var->column, var->name, var->type);
   symbol->symbol_variable.isConst = isConst;
+  symbol->symbol_variable.is_extern = is_extern;
   addSymbol(table, symbol);
   if (isPublic) hashmap_set(table->exports, &var->name, symbol, table->program->arena);
   var->symbol = symbol;
@@ -37,7 +38,7 @@ uint8_t is_constexpr(struct Expr *expr) {
 void varSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic) {
   for (int i = 0; i < decl->decl_variable.vars_len; i++) {
     struct Var *var = &decl->decl_variable.vars[i];
-    addSymbolVar(table, var, decl->decl_variable.isConst, isPublic);
+    addSymbolVar(table, var, decl->decl_variable.isConst, isPublic, decl->decl_variable.is_extern);
     table->scope->varType = var->type;
     if (var->expr != NULL) {
       if (var->symbol->isGlobal && !is_constexpr(var->expr)) errorLang(table->program->filename, decl->line, decl->column, "Initializer element is not a compile-time constant");
@@ -71,6 +72,7 @@ struct Type *newTypeFunc(struct SymbolTable *table, struct Type **t, int pl, str
 void funcSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic) {
   struct Type *type = newTypeFunc(table, &decl->decl_function.retType, decl->decl_function.params_len,
       decl->decl_function.params);
+  type->type_function.is_variadic = decl->decl_function.is_variadic;
   struct Symbol *symbol = newSymbol(table, Symbol_Function, decl->line, decl->column, decl->decl_function.name, type);
   symbol->symbol_function.params = decl->decl_function.params;
   symbol->symbol_function.params_len = decl->decl_function.params_len;

@@ -32,6 +32,7 @@ struct Symbol {
 
     struct {
       uint8_t isConst;
+      uint8_t is_extern;
     } symbol_variable;
 
     struct {

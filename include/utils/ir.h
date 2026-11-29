@@ -261,6 +261,7 @@ struct IRGlobal {
   struct IRType type;
   struct IROperand value;
   uint8_t public;
+  uint8_t is_extern;
 };
 
 size_t sizeOf(struct IRType *type);

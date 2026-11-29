@@ -1,8 +1,6 @@
-import std.io;
-
-using std.io;
+extern set printf(format: *char, ...);
 
 set main() {
-  print("Hello World\n");
+  printf("Hello, %s! %f\n", "World", 2.5f);
   return 0;
 }

@@ -222,6 +222,7 @@ struct Decl {
       size_t vars_len;
       size_t vars_cap;
       uint8_t isConst;
+      uint8_t is_extern;
     } decl_variable;
 
     struct {
@@ -232,8 +233,9 @@ struct Decl {
       size_t params_cap;
       struct Stmt *body;
       struct Scope *scope;
-      uint8_t is_extern;
+      uint8_t is_variadic;
       struct Symbol *symbol;
+      uint8_t is_extern;
     } decl_function;
 
     struct {

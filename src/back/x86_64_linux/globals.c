@@ -62,6 +62,7 @@ void x86_64_linux_globals(struct IRGlobal *globals, size_t globals_len, FILE *fi
 
     for (int i = 0; i < globals_len; i++) {
       if (globals[i].value.constant.kind != Value_Int || globals[i].value.constant.i != 0) continue;
+      if (globals[i].is_extern) continue;
       fprintf(file, "  %.*s: .space %zu\n", globals[i].name->length, globals[i].name->start, sizeOf(&globals[i].type));
     }
   }

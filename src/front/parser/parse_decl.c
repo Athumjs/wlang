@@ -1,4 +1,5 @@
 #include "parser.h"
+#include <utils/error.h>
 #include <string.h>
 
 struct Decl *declImport(int *i, struct Tokens *tokens, struct Program *program) {
@@ -67,8 +68,9 @@ struct Decl *declPublic(int *i, struct Tokens *tokens, struct Program *program) 
   return decl;
 }
 
-struct Decl *declVariable(int *i, struct Tokens *tokens, struct Program *program) {
+struct Decl *declVariable(int *i, struct Tokens *tokens, struct Program *program, uint8_t is_extern) {
   struct Decl *decl = newDecl(i, tokens, program, Decl_Variable);
+  decl->decl_variable.is_extern = is_extern;
   decl->decl_variable.vars_cap = 2;
   decl->decl_variable.vars = arena_alloc(program->arena, decl->decl_variable.vars_cap * sizeof(struct Var));
 
@@ -99,7 +101,7 @@ struct Decl *declVariable(int *i, struct Tokens *tokens, struct Program *program
       var.type = parseType(i, tokens, program);
     }
 
-    if (PEEK() == TOKEN_ASSIGN) {
+    if (!is_extern && PEEK() == TOKEN_ASSIGN) {
       CONSUME(TOKEN_ASSIGN);
       var.expr = parseExpr(i, tokens, program);
     }
@@ -113,14 +115,9 @@ struct Decl *declVariable(int *i, struct Tokens *tokens, struct Program *program
   return decl;
 }
 
-struct Decl *declFunction(int *i, struct Tokens *tokens, struct Program *program) {
+struct Decl *declFunction(int *i, struct Tokens *tokens, struct Program *program, uint8_t is_extern) {
   struct Decl *decl = newDecl(i, tokens, program, Decl_Function);
-
-  if (PEEK() == TOKEN_EXTERN) {
-    CONSUME(TOKEN_EXTERN);
-    decl->decl_function.is_extern = 1;
-  }
-
+  decl->decl_function.is_extern = is_extern;
   CONSUME(TOKEN_SET);
   decl->decl_function.name = CONSUME(IDENTIFIER).string;
   CONSUME(TOKEN_LPAREN);
@@ -129,7 +126,17 @@ struct Decl *declFunction(int *i, struct Tokens *tokens, struct Program *program
     decl->decl_function.params_cap = 2;
     decl->decl_function.params = arena_alloc(program->arena, decl->decl_function.params_cap * sizeof(struct Param));
 
-    while (1) {
+    while (1) { 
+      if (PEEK() == TOKEN_ELLIPSIS) {
+        if (!is_extern)
+          errorLang(program->filename, decl->line, decl->column, "variadic parameters '...' are only allowed in extern functions");
+        CONSUME(TOKEN_ELLIPSIS);
+        if (PEEK() != TOKEN_RPAREN)
+          errorLang(program->filename, decl->line, decl->column, "'...' must be the last parameter");
+        decl->decl_function.is_variadic = 1;
+        break;
+      }
+
       if (decl->decl_function.params_len == decl->decl_function.params_cap) {
         size_t oldCap = decl->decl_function.params_cap;
         decl->decl_function.params_cap *= 2;
@@ -160,7 +167,7 @@ struct Decl *declFunction(int *i, struct Tokens *tokens, struct Program *program
     decl->decl_function.retType = parseType(i, tokens, program);
   } else decl->decl_function.retType = NULL;
 
-  if (decl->decl_function.is_extern) {
+  if (is_extern) {
     CONSUME(TOKEN_SEMICOLON);
     return decl;
   }
@@ -324,10 +331,16 @@ struct Decl *parseDecl(int *i, struct Tokens *tokens, struct Program *program) {
   if (PEEK() == TOKEN_IMPORT) return declImport(i, tokens, program);
   else if (PEEK() == TOKEN_USING) return declUsing(i, tokens, program);
   else if (PEEK() == TOKEN_PUBLIC) return declPublic(i, tokens, program);
-  else if (PEEK() == TOKEN_CONST || PEEK() == TOKEN_VAR) return declVariable(i, tokens, program);
-  else if (PEEK() == TOKEN_SET || PEEK() == TOKEN_EXTERN) return declFunction(i, tokens, program);
+  else if (PEEK() == TOKEN_CONST || PEEK() == TOKEN_VAR) return declVariable(i, tokens, program, 0);
+  else if (PEEK() == TOKEN_SET) return declFunction(i, tokens, program, 0);
   else if (PEEK() == TOKEN_ENUM) return declEnum(i, tokens, program);
   else if (PEEK() == TOKEN_STRUCT) return declStruct(i, tokens, program);
+
+  else if (PEEK() == TOKEN_EXTERN) {
+    CONSUME(TOKEN_EXTERN);
+    if (PEEK() == TOKEN_CONST || PEEK() == TOKEN_VAR) return declVariable(i, tokens, program, 1);
+    else return declFunction(i, tokens, program, 1);
+  }
 
   else if (PEEK() == TOKEN_AT) {
     struct Attributes attr = parseAttr(i, tokens, program);

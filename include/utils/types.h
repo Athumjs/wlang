@@ -65,6 +65,7 @@ struct Type {
       struct Type **params;
       size_t params_len;
       size_t params_cap;
+      uint8_t is_variadic;
     } type_function;
 
     struct {

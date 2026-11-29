@@ -29,6 +29,7 @@ void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
     struct IRGlobal global = (struct IRGlobal){
       .name = str,
       .type = resolveTypeIR(module, var->symbol->type, arena),
+      .is_extern = decl->decl_variable.is_extern,
       .value = (struct IROperand){
         .kind = Operand_Constant,
         .op_type = resolveTypeIR(module, var->symbol->type, arena),

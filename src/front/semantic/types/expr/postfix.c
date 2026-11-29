@@ -7,14 +7,49 @@
 struct Type *typeExprCall(struct SymbolTable *table, struct Expr *expr) {
   struct Type *callee = typeExpr(table, expr->expr_call.callee);
 
-  if (callee->kind != Type_Function) {
+  if (callee->kind != Type_Function)
     errorLang(table->program->filename, expr->line, expr->column, "this expression is not callable");
-  }
 
-  if (callee->type_function.params_len != expr->expr_call.args_len) {
+  if (callee->type_function.is_variadic) {
+    if (callee->type_function.params_len > expr->expr_call.args_len) {
       errorLang(table->program->filename, expr->line, expr->column, "expected %d arguments, but got %d",
           callee->type_function.params_len, expr->expr_call.args_len);
-  }
+    }
+
+    struct Type *prev = table->scope->varType;
+    table->scope->varType = NULL;
+    for (int i = callee->type_function.params_len; i < expr->expr_call.args_len; i++) {
+      struct Type *arg = typeExpr(table, expr->expr_call.args[i]);
+
+      if (cmpTP(arg, Primitive_Float)) {
+        struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+        exp->kind = Expr_Cast;
+        exp->type = typePrimitive(table, Primitive_Double);
+        exp->line = expr->line;
+        exp->column = expr->column;
+        exp->expr_cast.value = expr->expr_call.args[i];
+        exp->expr_cast.type = exp->type;
+        expr->expr_call.args[i] = exp;
+      }
+
+      else if (isInteger(arg) && rankType(arg) < 3) {
+        struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+        exp->kind = Expr_Cast;
+        exp->type = typePrimitive(table, Primitive_Integer);
+        exp->line = expr->line;
+        exp->column = expr->column;
+        exp->expr_cast.value = expr->expr_call.args[i];
+        exp->expr_cast.type = exp->type;
+        expr->expr_call.args[i] = exp;
+      }
+    }
+    table->scope->varType = prev;
+  } else {
+    if (callee->type_function.params_len != expr->expr_call.args_len) {
+      errorLang(table->program->filename, expr->line, expr->column, "expected %d arguments, but got %d",
+          callee->type_function.params_len, expr->expr_call.args_len);
+    }
+  } 
 
   struct Type *prev = table->scope->varType;
   for (int i = 0; i < callee->type_function.params_len; i++) {
