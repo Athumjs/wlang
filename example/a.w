@@ -1,10 +1,8 @@
-extern set malloc(size: ulong): *auto;
+import std.io;
 
-var x: *int = 0 as *int;
+using std.io;
 
 set main() {
-  if (x == (0 as *int))
-    return 1;
-
+  print("Hello World\n");
   return 0;
 }

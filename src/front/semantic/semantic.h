@@ -38,6 +38,7 @@ void resolveDecl(struct SymbolTable *table, struct Decl *decl);
 
 // imports.c
 void resolveImports(struct SymbolTable *table, struct Module *modules);
+void resolveUsing(struct SymbolTable *table, struct Decl *decl);
 
 // stmt.c
 void resolveStmt(struct SymbolTable *table, struct Stmt *stmt);

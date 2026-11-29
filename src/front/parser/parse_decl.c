@@ -6,29 +6,54 @@ struct Decl *declImport(int *i, struct Tokens *tokens, struct Program *program) 
   CONSUME(TOKEN_IMPORT);
 
   if (PEEK() == LITERAL_STRING) {
-    decl->decl_Import.local = 1;
-    decl->decl_Import.import_local = CONSUME(LITERAL_STRING).string;
+    decl->decl_import.local = 1;
+    decl->decl_import.import_local = CONSUME(LITERAL_STRING).string;
   }
 
   else {
-    decl->decl_Import.local = 0;
-    decl->decl_Import.import_std.parts_cap = 2;
-    decl->decl_Import.import_std.parts = arena_alloc(program->arena, decl->decl_Import.import_std.parts_cap * sizeof(struct String));
-    decl->decl_Import.import_std.parts[0] = CONSUME(IDENTIFIER).string;
-    decl->decl_Import.import_std.parts_len = 1;
+    decl->decl_import.local = 0;
+    decl->decl_import.import_std.parts_cap = 2;
+    decl->decl_import.import_std.parts = arena_alloc(program->arena, decl->decl_import.import_std.parts_cap * sizeof(struct String));
+    decl->decl_import.import_std.parts[0] = CONSUME(IDENTIFIER).string;
+    decl->decl_import.import_std.parts_len = 1;
 
     while (PEEK() == TOKEN_DOT) {
-      if (decl->decl_Import.import_std.parts_len == decl->decl_Import.import_std.parts_cap) {
-        size_t oldCap = decl->decl_Import.import_std.parts_cap;
-        decl->decl_Import.import_std.parts_cap *= 2;
-        struct String *temp = arena_alloc(program->arena, decl->decl_Import.import_std.parts_cap * sizeof(struct String));
-        memcpy(temp, decl->decl_Import.import_std.parts, oldCap * sizeof(struct String));
-        decl->decl_Import.import_std.parts = temp;
+      if (decl->decl_import.import_std.parts_len == decl->decl_import.import_std.parts_cap) {
+        size_t oldCap = decl->decl_import.import_std.parts_cap;
+        decl->decl_import.import_std.parts_cap *= 2;
+        struct String *temp = arena_alloc(program->arena, decl->decl_import.import_std.parts_cap * sizeof(struct String));
+        memcpy(temp, decl->decl_import.import_std.parts, oldCap * sizeof(struct String));
+        decl->decl_import.import_std.parts = temp;
       }
 
       CONSUME(TOKEN_DOT);
-      decl->decl_Import.import_std.parts[decl->decl_Import.import_std.parts_len++] = CONSUME(IDENTIFIER).string;
+      decl->decl_import.import_std.parts[decl->decl_import.import_std.parts_len++] = CONSUME(IDENTIFIER).string;
     }
+  }
+
+  CONSUME(TOKEN_SEMICOLON);
+  return decl;
+}
+
+struct Decl *declUsing(int *i, struct Tokens *tokens, struct Program *program) {
+  struct Decl *decl = newDecl(i, tokens, program, Decl_Using);
+  CONSUME(TOKEN_USING);
+  decl->decl_using.parts_cap = 2;
+  decl->decl_using.parts = arena_alloc(program->arena, decl->decl_using.parts_cap * sizeof(struct String));
+  decl->decl_using.parts[0] = CONSUME(IDENTIFIER).string;
+  decl->decl_using.parts_len = 1;
+
+  while (PEEK() == TOKEN_DOT) {
+    if (decl->decl_using.parts_len == decl->decl_using.parts_cap) {
+      size_t oldCap = decl->decl_using.parts_cap;
+      decl->decl_using.parts_cap *= 2;
+      struct String *temp = arena_alloc(program->arena, decl->decl_using.parts_cap * sizeof(struct String));
+      memcpy(temp, decl->decl_using.parts, oldCap * sizeof(struct String));
+      decl->decl_using.parts = temp;
+    }
+
+    CONSUME(TOKEN_DOT);
+    decl->decl_using.parts[decl->decl_using.parts_len++] = CONSUME(IDENTIFIER).string;
   }
 
   CONSUME(TOKEN_SEMICOLON);
@@ -297,6 +322,7 @@ struct Decl *declStruct(int *i, struct Tokens *tokens, struct Program *program) 
 
 struct Decl *parseDecl(int *i, struct Tokens *tokens, struct Program *program) {
   if (PEEK() == TOKEN_IMPORT) return declImport(i, tokens, program);
+  else if (PEEK() == TOKEN_USING) return declUsing(i, tokens, program);
   else if (PEEK() == TOKEN_PUBLIC) return declPublic(i, tokens, program);
   else if (PEEK() == TOKEN_CONST || PEEK() == TOKEN_VAR) return declVariable(i, tokens, program);
   else if (PEEK() == TOKEN_SET || PEEK() == TOKEN_EXTERN) return declFunction(i, tokens, program);

@@ -23,7 +23,7 @@ char *get_runtime_path(uint8_t use_libc) {
     char crt1[512], crti[512];
     find_gcc_file("crt1.o", crt1, 512);
     find_gcc_file("crti.o", crti, 512);
-    snprintf(path, 2048, "%s %s ", crt1, crti);
+    snprintf(path, 2048, "%s %s", crt1, crti);
     return path;
   }
 
@@ -32,11 +32,11 @@ char *get_runtime_path(uint8_t use_libc) {
   if (l != -1) {
     exe_path[l] = '\0';
     char *dir = dirname(exe_path);
-    snprintf(path, 2048, "%s/../lib/wlang/rtw.o ", dir);
+    snprintf(path, 2048, "%s/../lib/wlang/rtw.o", dir);
     if (access(path, F_OK) == 0)
       return path;
   }
-  snprintf(path, 2048, "./build/rtw.o ");
+  snprintf(path, 2048, "./build/rtw.o");
   return path;
 }
 
@@ -89,7 +89,7 @@ int main(int argc, char **argv)
         snprintf(libc_end, 1024, "-lc %s --dynamic-linker /usr/lib/ld-linux-x86-64.so.2", crtn);
       }
 
-      int len = strlen("ld -s -o ") + strlen(path) + strlen(args->output_file) + strlen(libc_end) + 3;
+      int len = strlen("ld -s -o ") + strlen(path) + strlen(args->output_file) + strlen(libc_end) + 4;
       for (int i = 0; i < modules.objs_len; i++)
         len += strlen(modules.objs[i]) + 1;
 
@@ -103,7 +103,7 @@ int main(int argc, char **argv)
         len += strlen(args->libs[i]) + 3;
 
       char *command = malloc(len);
-      snprintf(command, len, "ld -s -o %s %s", args->output_file, path);
+      snprintf(command, len, "ld -s -o %s %s ", args->output_file, path);
 
       for (int i = 0; i < modules.objs_len; i++) {
         strcat(command, modules.objs[i]);

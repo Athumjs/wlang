@@ -178,6 +178,7 @@ struct Expr {
 
 enum DeclKind {
   Decl_Import,
+  Decl_Using,
   Decl_Public,
   Decl_Variable,
   Decl_Function,
@@ -208,7 +209,13 @@ struct Decl {
           size_t parts_cap;
         } import_std;
       };
-    } decl_Import;
+    } decl_import;
+
+    struct {
+      struct String *parts;
+      size_t parts_len;
+      size_t parts_cap;
+    } decl_using;
 
     struct {
       struct Var *vars;

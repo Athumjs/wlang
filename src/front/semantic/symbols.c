@@ -173,6 +173,7 @@ void resolveSymbols(struct SymbolTable *table) {
 }
 
 void resolveDecl(struct SymbolTable *table, struct Decl *decl) {
-  if (decl->kind == Decl_Variable) varSymbol(table, decl, 0);
+  if (decl->kind == Decl_Using) resolveUsing(table, decl);
+  else if (decl->kind == Decl_Variable) varSymbol(table, decl, 0);
   else errorLang(table->program->filename, decl->line, decl->column, "this declaration is not allowed in this scope");
 }

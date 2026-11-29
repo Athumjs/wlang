@@ -231,6 +231,10 @@ void resolveType(struct SymbolTable *table, struct Type **type) {
 
       if (symbol == NULL)
         errorLang(table->program->filename, (*type)->line, (*type)->column, "cannot find name '%.*s'", root->length, root->start);
+
+      if ((*type)->type_namespace.parts_len > 1 && symbol->kind != Symbol_Namespace)
+        errorLang(table->program->filename, (*type)->line, (*type)->column, "expected a namespace before '::'");
+
       
       for (int i = 1; i < (*type)->type_namespace.parts_len; i++) {
         struct String *str = &(*type)->type_namespace.parts[i];

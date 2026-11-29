@@ -1,4 +1,5 @@
 #include "semantic.h"
+#include <utils/error.h>
 #include <stdlib.h>
 #include <string.h>
 #include <utils/hashmap.h>
@@ -28,20 +29,20 @@ void get_std_path(char exe_path[PATH_MAX]) {
 }
 
 void resolveImport(struct SymbolTable *table, struct Module *modules, struct Decl *decl) {
-  struct String *target = &decl->decl_Import.import_local;
+  struct String *target = &decl->decl_import.import_local;
   char *path = NULL;
 
-  if (!decl->decl_Import.local) {
+  if (!decl->decl_import.local) {
     size_t len = 1;
-    for (int i = 0; i < decl->decl_Import.import_std.parts_len; i++) {
+    for (int i = 0; i < decl->decl_import.import_std.parts_len; i++) {
       if (i > 0) len++;
-      len += decl->decl_Import.import_std.parts[i].length;
+      len += decl->decl_import.import_std.parts[i].length;
     }
     char *buffer = arena_alloc(table->program->arena, len);
     buffer[0] = '\0';
-    for (int i = 0; i < decl->decl_Import.import_std.parts_len; i++) {
+    for (int i = 0; i < decl->decl_import.import_std.parts_len; i++) {
       if (i > 0) strcat(buffer, "/");
-      struct String *str = &decl->decl_Import.import_std.parts[i];
+      struct String *str = &decl->decl_import.import_std.parts[i];
       strncat(buffer, str->start, str->length);
     }
     target = arena_alloc(table->program->arena, sizeof(struct String));
@@ -55,7 +56,7 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
     strcpy(path, exec_path);
     strcat(path, buffer);
     strcat(path, ".w");
-  } else path = resolvePath(table->program, decl->decl_Import.import_local);
+  } else path = resolvePath(table->program, decl->decl_import.import_local);
   
   struct Module *module = hashmap_get(modules->exports, target);
 
@@ -121,7 +122,36 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
 void resolveImports(struct SymbolTable *table, struct Module *modules) {
   for (int i = 0; i < table->program->length; i++) {
     struct Decl *decl = table->program->decls[i];
+    if (decl->kind == Decl_Using) resolveUsing(table, decl);
     if (decl->kind != Decl_Import) continue;
     resolveImport(table, modules, decl);
+  }
+}
+
+void resolveUsing(struct SymbolTable *table, struct Decl *decl) {
+  struct String *root = &decl->decl_using.parts[0];
+  struct Symbol *symbol = findSymbol(table->scope, root);
+
+  if (symbol == NULL)
+    errorLang(table->program->filename, decl->line, decl->column, "cannot find name '%.*s'", root->length, root->start);
+
+  for (int i = 1; i < decl->decl_using.parts_len; i++) {
+    if (symbol->kind != Symbol_Namespace)
+      errorLang(table->program->filename, decl->line, decl->column, "expected namespace");
+    struct String *str = &decl->decl_using.parts[i];
+    symbol = hashmap_get(symbol->symbol_namespace.items, str);
+    if (symbol == NULL)
+      errorLang(table->program->filename, decl->line, decl->column, "cannot find name '%.*s'", str->length, str->start);
+    if (i < decl->decl_using.parts_len - 1 && symbol->kind != Symbol_Namespace)
+      errorLang(table->program->filename, decl->line, decl->column, "expected namespace");
+  } 
+
+  if (symbol->kind != Symbol_Namespace)
+      errorLang(table->program->filename, decl->line, decl->column, "expected namespace");
+
+  struct Hashmap *symbols = symbol->symbol_namespace.items;
+  for (int i = 0; i < symbols->capacity; i++) {
+    if (!symbols->buckets[i].occupied) continue;
+    hashmap_set(table->scope->symbols, &symbols->buckets[i].key, symbols->buckets[i].value, table->program->arena);
   }
 }
