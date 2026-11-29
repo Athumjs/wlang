@@ -128,7 +128,7 @@ static inline uint8_t isInt(int64_t num) {
 }
 
 static inline uint8_t isLong(int64_t num) {
-  return num >= -9223372036854775808 && num <= 9223372036854775807;
+  return num >= (-9223372036854775807LL - 1) && num <= 9223372036854775807LL;
 }
 
 static inline uint8_t isUbyte(uint64_t num) {

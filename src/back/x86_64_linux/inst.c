@@ -65,7 +65,15 @@ void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arc
   else if (inst->opcode == LIR_EXT) {
     if (is_float)
       fprintf(file, "  cvt%s2", x86_64_linux_inst_size(inst->operands[0].size, 1));
-    else fprintf(file, "  mov%s%s", inst->is_unsigned ? "z" : "s", x86_64_linux_inst_size(inst->operands[0].size, 0));
+    else if (inst->is_unsigned && inst->operands[0].size == 4 && inst->operands[1].size == 8) {
+      fprintf(file, "  movl ");
+      inst->operands[1].size = 4;
+      x86_64_linux_operand(&inst->operands[0], file);
+      fprintf(file, ", ");
+      x86_64_linux_operand(&inst->operands[1], file);
+      fprintf(file, "\n");
+      return;
+    } else fprintf(file, "  mov%s%s", inst->is_unsigned ? "z" : "s", x86_64_linux_inst_size(inst->operands[0].size, 0));
   }
 
   else if (inst->opcode == LIR_CVT) {

@@ -135,7 +135,9 @@ struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr) {
 
 struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
   if (expr->expr_literal.kind == LITERAL_INTEGER) {
-    expr->type = typePrimitive(table, Primitive_Integer);
+    if (expr->expr_literal.literal.numInt > 2147483647LL || expr->expr_literal.literal.numInt < -2147483648LL)
+      expr->type = typePrimitive(table, Primitive_Long);
+    else expr->type = typePrimitive(table, Primitive_Integer);
     expr->type->type_primitive.is_constant = 1;
     return expr->type;
   }
@@ -146,7 +148,9 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
   }
 
   else if (expr->expr_literal.kind == LITERAL_UINTEGER) {
-    expr->type = typePrimitive(table, Primitive_Uinteger);
+    if (expr->expr_literal.literal.numUint > 4294967295ULL)
+      expr->type = typePrimitive(table, Primitive_Ulong);
+    else expr->type = typePrimitive(table, Primitive_Uinteger);
     expr->type->type_primitive.is_constant = 1;
     return expr->type;
   }
