@@ -236,6 +236,19 @@ void register_allocation(struct Live *live, struct LIRFunction *func, struct Arc
           operand->mem.scale = 0;
         }
       }
+
+      if (inst->operands_len != 2) continue;
+      if ((inst->operands[0].kind != LIR_Address && inst->operands[0].kind != LIR_Global) ||
+          (inst->operands[1].kind != LIR_Address && inst->operands[1].kind != LIR_Global))
+        continue;
+      struct LIRInstruction *cp = add_inst(LIR_COPY, 2, &func->blocks[i], arena, j);
+      cp->operands[cp->operands_len++] = func->blocks[i].instructions[j + 1].operands[0];
+      cp->operands[cp->operands_len++] = (struct LIROperand){
+        .kind = LIR_Register,
+        .reg = arch->tmp_iregister,
+        .size = cp->operands[0].size
+      };
+      func->blocks[i].instructions[j + 1].operands[0] = cp->operands[1];
     }
   }
 

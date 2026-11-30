@@ -39,7 +39,7 @@ void x86_64_linux_functions(struct LIRFunction *funcs, size_t funcs_len, FILE *f
     emit_prologue(&funcs[i], file, arch);
 
     for (int j = 0; j < funcs[i].blocks_len; j++) {
-      if (j > 0) fprintf(file, ".Lb%d:\n", j);
+      if (j > 0) fprintf(file, ".Lb_%.*s_%d:\n", funcs[i].name->length, funcs[i].name->start, j);
       for (int k = 0; k < funcs[i].blocks[j].instructions_len; k++) {
         if (k == funcs[i].blocks[j].instructions_len - 1 && funcs[i].blocks[j].instructions[k].opcode == LIR_RET)
           emit_epilogue(&funcs[i], file, arch);

@@ -9,13 +9,13 @@ void op_const(struct LIRInstruction *inst, struct IRValue *value, struct IRType 
 }
 
 void op_block(struct LIRInstruction *inst, int64_t value, struct IRType *type, struct LIRContext *ctx) {
-  int len = getNumCase(value) + 4;
+  int len = ctx->func->name->length + getNumCase(value) + 6;
   inst->operands[inst->operands_len++] = (struct LIROperand){
     .kind = LIR_Label,
     .label = malloc(len),
     .size = sizeOf(type)
   };
-  snprintf(inst->operands[inst->operands_len - 1].label, len, ".Lb%ld", value);
+  snprintf(inst->operands[inst->operands_len - 1].label, len, ".Lb_%.*s_%ld", ctx->func->name->length, ctx->func->name->start, value);
 }
 
 void lir_operand(struct LIRInstruction *inst, struct IROperand *operand, struct LIRContext *ctx) {

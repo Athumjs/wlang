@@ -87,14 +87,17 @@ struct Type *typeExprCall(struct SymbolTable *table, struct Expr *expr) {
 }
 
 struct Type *typeExprMember(struct SymbolTable *table, struct Expr *expr) {
-  typeExpr(table, expr->expr_member.obj);
+  struct Type *obj_t = typeExpr(table, expr->expr_member.obj);
 
-  if (expr->expr_member.obj->type->kind == Type_Slice) {
+  if (obj_t->kind == Type_Pointer && (obj_t->type_pointer.base->kind == Type_Auto || cmpTP(obj_t, Primitive_Void)))
+    errorLang(table->program->filename, expr->line, expr->column, "cannot dereference or index pointer of type '*auto' or '*void'");
+
+  if (obj_t->kind == Type_Slice) {
     if (expr->expr_member.member->expr_identifier.name.length == 3 &&
         memcmp(expr->expr_member.member->expr_identifier.name.start, "ptr", 3) == 0) {
       expr->type = arena_alloc(table->program->arena, sizeof(struct Type));
       expr->type->kind = Type_Pointer;
-      expr->type->type_pointer.base = expr->expr_member.obj->type->type_slice;
+      expr->type->type_pointer.base = obj_t->type_slice;
       return expr->type;
     }
 
@@ -126,6 +129,10 @@ struct Type *typeExprMember(struct SymbolTable *table, struct Expr *expr) {
 
 struct Type *typeExprIndex(struct SymbolTable *table, struct Expr *expr) {
   struct Type *base = typeExpr(table, expr->expr_index.base);
+
+  if (base->kind == Type_Pointer && (base->type_pointer.base->kind == Type_Auto || cmpTP(base, Primitive_Void)))
+    errorLang(table->program->filename, expr->line, expr->column, "cannot dereference or index pointer of type '*auto' or '*void'");
+
   struct Type *index = typeExpr(table, expr->expr_index.index);
 
   if (!isInteger(index)) {
