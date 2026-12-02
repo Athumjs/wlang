@@ -17,13 +17,21 @@ void actives_clean(struct Interval **actives, size_t *actives_len, struct Interv
   }
 }
 
+uint8_t has_conflict(struct Fixed *fixeds, int64_t reg, struct Interval *interval) {
+  struct Range *r = fixeds[reg].top;
+  while (r != NULL) {
+    if (interval->start <= r->end && r->start <= interval->end) return 1;
+    r = r->next;
+  }
+  return 0;
+}
+
 void alloc_ireg(struct Interval **actives, size_t *actives_len, struct Interval *interval, struct Fixed *fixeds, uint8_t *free_regs, size_t regs_len, size_t *stack_size, uint64_t *saved_regs, struct Arch *arch) { 
   if (interval->crosses_call) {
     for (size_t i = 0; i < arch->callee_saved_registers_len; i++) {
       int64_t reg = arch->callee_saved_registers[i];
       if (!free_regs[reg]) continue;
-      if (fixeds[reg].start != INT_MAX)
-        if (interval->start <= fixeds[reg].end || fixeds[reg].start <= interval->end) continue;
+      if (has_conflict(fixeds, reg, interval)) continue;
       free_regs[reg] = 0;
       interval->reg = reg;
       actives[(*actives_len)++] = interval;
@@ -38,8 +46,7 @@ void alloc_ireg(struct Interval **actives, size_t *actives_len, struct Interval 
 
   for (size_t i = 0; i < regs_len; i++) {
     if (!free_regs[i]) continue;
-    if (fixeds[i].start != INT_MAX)
-      if (interval->start <= fixeds[i].end || fixeds[i].start <= interval->end) continue;
+    if (has_conflict(fixeds, i, interval)) continue;
     free_regs[i] = 0;
     interval->reg = i;
     actives[(*actives_len)++] = interval;
@@ -84,8 +91,7 @@ void alloc_freg(struct Interval **actives, size_t *actives_len, struct Interval 
 
   for (size_t i = iregs_len; i < iregs_len + fregs_len; i++) {
     if (!free_regs[i]) continue;
-    if (fixeds[i].start != INT_MAX)
-      if (interval->start <= fixeds[i].end && fixeds[i].start <= interval->end) continue;
+    if (has_conflict(fixeds, i, interval)) continue;
     free_regs[i] = 0;
     interval->reg = i;
     actives[(*actives_len)++] = interval;

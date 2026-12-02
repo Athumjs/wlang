@@ -35,8 +35,14 @@ struct Interval {
   uint8_t is_float;
 };
 
-struct Fixed {
+struct Range {
   int start, end;
+  struct Range *next;
+};
+
+struct Fixed {
+  struct Range *top;
+  struct Range *base;
 };
 
 struct Live {

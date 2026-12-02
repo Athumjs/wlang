@@ -35,7 +35,31 @@ int bit_equal(uint64_t *b1, uint64_t *b2, size_t nw) {
   return memcmp(b1, b2, nw * sizeof(uint64_t)) == 0;
 }
 
-void live_inst(struct Live *live, struct Arch *arch, uint64_t *use, uint64_t *def, int **calls, size_t *calls_len, size_t *calls_cap, int pos, struct LIRInstruction *inst) {
+void fixed_range(struct Live *live, int pos, int64_t reg, struct Arena *arena) {
+  if (live->fixeds[reg].top == NULL) {
+    struct Range *range = arena_alloc(arena, sizeof(struct Range));
+    *range = (struct Range){
+      .start = pos,
+      .end = pos,
+      .next = NULL
+    };
+    live->fixeds[reg].top = range;
+    live->fixeds[reg].base = range;
+  } else if (pos <= live->fixeds[reg].base->end + 1)
+    live->fixeds[reg].base->end = pos;
+  else {
+    struct Range *range = arena_alloc(arena, sizeof(struct Range));
+    *range = (struct Range){
+      .start = pos,
+      .end = pos,
+      .next = NULL
+    };
+    live->fixeds[reg].base->next = range;
+    live->fixeds[reg].base = range;
+  }
+}
+
+void live_inst(struct Live *live, struct Arch *arch, uint64_t *use, uint64_t *def, int **calls, size_t *calls_len, size_t *calls_cap, int pos, struct LIRInstruction *inst, struct Arena *arena) {
   if (inst->operands_len == 0) return;
   int op = 0;
 
@@ -59,12 +83,8 @@ void live_inst(struct Live *live, struct Arch *arch, uint64_t *use, uint64_t *de
       }
     }
 
-    if (operand->kind == LIR_Register) {
-      int start = live->fixeds[operand->reg].start;
-      int end = live->fixeds[operand->reg].end;
-      live->fixeds[operand->reg].start = min(start, pos);
-      live->fixeds[operand->reg].end = max(end, pos);
-    }
+    if (operand->kind == LIR_Register)
+      fixed_range(live, pos, operand->reg, arena);
 
     if (operand->kind != LIR_Vreg) continue;
     if (!bit_test(def, operand->reg)) bit_set(use, operand->reg);
@@ -141,22 +161,12 @@ void live_inst(struct Live *live, struct Arch *arch, uint64_t *use, uint64_t *de
   }
 
   else if (inst->opcode == LIR_DIV) {
-    int start = live->fixeds[arch->div_register].start;
-    int end = live->fixeds[arch->div_register].end;
-    live->fixeds[arch->div_register].start = min(start, pos);
-    live->fixeds[arch->div_register].end = min(end, pos);
-    start = live->fixeds[arch->rem_register].start;
-    end = live->fixeds[arch->rem_register].end;
-    live->fixeds[arch->rem_register].start = min(start, pos);
-    live->fixeds[arch->rem_register].end = min(end, pos);
+    fixed_range(live, pos, arch->div_register, arena);
+    fixed_range(live, pos, arch->rem_register, arena);
   }
 
-  if (operand->kind == LIR_Register) {
-    int start = live->fixeds[operand->reg].start;
-    int end = live->fixeds[operand->reg].end;
-    live->fixeds[operand->reg].start = min(start, pos);
-    live->fixeds[operand->reg].end = max(end, pos);
-  }
+  if (operand->kind == LIR_Register)
+    fixed_range(live, pos, operand->reg, arena);
 
   if (operand->kind != LIR_Vreg) return;
   int start = live->intervals[operand->reg].start;
@@ -172,10 +182,8 @@ void liveness(struct Live *live, struct Arch *arch, struct LIRFunction *func, st
   live->fixeds = arena_alloc(arena, (arch->iregisters_len + arch->fregisters_len) * sizeof(struct Fixed));
 
   for (int i = 0; i < (arch->iregisters_len + arch->fregisters_len); i++) {
-    live->fixeds[i] = (struct Fixed){
-      .start = INT_MAX,
-      .end = 0
-    };
+    live->fixeds[i].top = NULL;
+    live->fixeds[i].base = NULL;
   }
 
   for (int i = 0; i < live->length; i++) {
@@ -203,7 +211,7 @@ void liveness(struct Live *live, struct Arch *arch, struct LIRFunction *func, st
   for (int i = 0; i < func->blocks_len; i++) {
     firstPos[i] = pos + 1;
     for (int j = 0; j < func->blocks[i].instructions_len; j++)
-      live_inst(live, arch, &use[i * nw], &def[i * nw], &calls, &calls_len, &calls_cap, ++pos, &func->blocks[i].instructions[j]);
+      live_inst(live, arch, &use[i * nw], &def[i * nw], &calls, &calls_len, &calls_cap, ++pos, &func->blocks[i].instructions[j], arena);
     lastPos[i] = pos;
   }
 

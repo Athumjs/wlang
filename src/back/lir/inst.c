@@ -315,31 +315,61 @@ void lir_jmp(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct 
 void lir_call(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct LIRContext *ctx) {
   size_t floats_args = 0;
   size_t ints_args = 0;
+  size_t stack_len = 0;
   for (int i = 0; i < irinst->operands[0].call.args_len; i++) {
     struct IROperand *operand = &irinst->operands[0].call.args[i];
-    struct LIRInstruction *inst = lir_newInst(operand->kind == Operand_Global ? LIR_LOAD : LIR_COPY, 2, block, ctx->arena);
-    lir_operand(inst, operand, ctx);
     if (operand->op_type.kind == IRTYPEK_OTHER && (operand->op_type.other == IRTYPE_f32 || operand->op_type.other == IRTYPE_f64)) {
       floats_args++;
       if ((floats_args - 1) >= ctx->arch->arg_fregisters_len) {
-        ctx->stack_len += ((floats_args - 1) - ctx->arch->arg_fregisters_len) * 8;
-        lir_addOperandAddress(3, ctx->arch->stack_top_register, 0, -1, 0, ctx->stack_len, 0, &operand->op_type, inst, ctx);
+        stack_len += 8;
         continue;
       }
-      lir_addOperandReg(0, ctx->arch->arg_registers[(floats_args - 1) + ctx->arch->arg_iregisters_len], &operand->op_type, 1, inst, ctx);
       continue;
     }
     ints_args++;
     if ((ints_args - 1) >= ctx->arch->arg_iregisters_len) {
-      ctx->stack_len += ((ints_args - 1) - ctx->arch->arg_iregisters_len) * 8;
-      lir_addOperandAddress(3, ctx->arch->stack_top_register, 0, -1, 0, ctx->stack_len, 0, &operand->op_type, inst, ctx);
+      stack_len += 8;
+      continue;
+    }
+  }
+  size_t total_floats = floats_args;
+  struct LIRInstruction *sub = NULL;
+
+  if (stack_len > 0) {
+    sub = lir_newInst(LIR_SUB, 2, block, ctx->arena);
+    lir_addOperandConst((stack_len + 15) & ~15, &irinst->type, sub);
+    lir_addOperandReg(0, ctx->arch->stack_top_register, &irinst->type, 0, sub, ctx);
+    sub->operands[0].size = 8;
+    sub->operands[1].size = 8;
+  }
+
+  for (int i = irinst->operands[0].call.args_len - 1; i >= 0; i--) {
+    struct IROperand *operand = &irinst->operands[0].call.args[i];
+    struct LIRInstruction *inst = lir_newInst(operand->kind == Operand_Global ? LIR_LOAD : LIR_COPY, 2, block, ctx->arena);
+    lir_operand(inst, operand, ctx);
+    if (operand->op_type.kind == IRTYPEK_OTHER && (operand->op_type.other == IRTYPE_f32 || operand->op_type.other == IRTYPE_f64)) {
+      if (floats_args > ctx->arch->arg_fregisters_len) {
+        stack_len -= 8;
+        lir_addOperandAddress(3, ctx->arch->stack_top_register, 0, -1, 0, stack_len, 0, &operand->op_type, inst, ctx);
+        floats_args--;
+        continue;
+      }
+      lir_addOperandReg(0, ctx->arch->arg_registers[(floats_args - 1) + ctx->arch->arg_iregisters_len], &operand->op_type, 1, inst, ctx);
+      floats_args--;
+      continue;
+    }
+    if (ints_args > ctx->arch->arg_iregisters_len) {
+      stack_len -= 8;
+      lir_addOperandAddress(3, ctx->arch->stack_top_register, 0, -1, 0, stack_len, 0, &operand->op_type, inst, ctx);
+      ints_args--;
       continue;
     }
     lir_addOperandReg(0, ctx->arch->arg_registers[ints_args - 1], &operand->op_type, 0, inst, ctx);
-  }
+    ints_args--;
+  } 
   if (irinst->operands[0].call.is_extern) {
     struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, block, ctx->arena);
-    lir_addOperandConst(floats_args, &irinst->type, inst);
+    lir_addOperandConst(total_floats, &irinst->type, inst);
     lir_addOperandReg(0, ctx->arch->ret_iregister, &irinst->type, 0, inst, ctx);
     inst->operands[0].size = 4;
     inst->operands[1].size = 4;
@@ -348,6 +378,13 @@ void lir_call(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct
   struct LIRInstruction *inst = lir_newInst(LIR_CALL, 1, block, ctx->arena);
   lir_operand(inst, irinst->operands[0].call.operand, ctx);
   ctx->has_call = 1;
+ 
+  if (sub != NULL) {
+    struct LIRInstruction *add = lir_newInst(LIR_ADD, 2, block, ctx->arena);
+    add->operands[add->operands_len++] = sub->operands[0];
+    add->operands[add->operands_len++] = sub->operands[1];
+  }
+
   struct LIRInstruction *op = lir_newInst(LIR_COPY, 2, block, ctx->arena);
   if (irinst->type.kind == IRTYPEK_OTHER &&
       (irinst->type.other == IRTYPE_f32 || irinst->type.other == IRTYPE_f64))
