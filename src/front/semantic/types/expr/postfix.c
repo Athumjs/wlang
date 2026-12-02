@@ -89,8 +89,27 @@ struct Type *typeExprCall(struct SymbolTable *table, struct Expr *expr) {
 struct Type *typeExprMember(struct SymbolTable *table, struct Expr *expr) {
   struct Type *obj_t = typeExpr(table, expr->expr_member.obj);
 
-  if (obj_t->kind == Type_Pointer && (obj_t->type_pointer.base->kind == Type_Auto || cmpTP(obj_t, Primitive_Void)))
-    errorLang(table->program->filename, expr->line, expr->column, "cannot dereference or index pointer of type '*auto' or '*void'");
+  if (obj_t->kind == Type_Pointer) {
+    if (obj_t->type_pointer.base->kind == Type_Auto || cmpTP(obj_t, Primitive_Void))
+      errorLang(table->program->filename, expr->line, expr->column, "cannot dereference or index pointer of type '*auto' or '*void'");
+    obj_t = obj_t->type_pointer.base;
+    if (obj_t->kind != Type_Named) {
+      struct String s = getType(obj_t, table->program->arena);
+      errorLang(table->program->filename, expr->line, expr->column,
+          "cannot access member '%.*s' of non-struct type '%.*s'",
+          expr->expr_member.member->expr_identifier.name.length,
+          expr->expr_member.member->expr_identifier.name.start,
+          s.length, s.start);
+    }
+    struct Symbol *symbol = findSymbol(table->scope, &obj_t->type_named.name);
+    struct Symbol *member = hashmap_get(symbol->symbol_struct.items, &expr->expr_member.member->expr_identifier.name);
+    if (member == NULL)
+      errorLang(table->program->filename, expr->line, expr->column, "no member named '%.*s' in '%.*s'",
+        expr->expr_member.member->expr_identifier.name.length, expr->expr_member.member->expr_identifier.name.start, obj_t->type_named.name.length, obj_t->type_named.name.start);
+    expr->expr_member.member->expr_identifier.symbol = member;
+    expr->type = member->type;
+    return member->type;
+  }
 
   if (obj_t->kind == Type_Slice) {
     if (expr->expr_member.member->expr_identifier.name.length == 3 &&

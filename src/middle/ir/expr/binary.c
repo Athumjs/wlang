@@ -70,7 +70,22 @@ struct IRExpr irAssign(struct Expr *expr, struct MIRContext *ctx) {
   ctx->block = expr_r.block;
   expr->kind = Expr_Assign;
 
-  if (expr->expr_binary.left->expr_identifier.symbol->isGlobal) {
+  if (expr->expr_binary.left->kind != Expr_Identifier) {
+    struct IRExpr expr_l = irExpr(expr->expr_binary.left, ctx);
+    ctx->block = expr_l.block;
+
+    if (ctx->block->instructions[ctx->block->instructions_len - 1].opcode == OPCODE_LOAD) {
+      (*ctx->block->reg)--;
+      expr_l.operand.ref = ctx->block->instructions[ctx->block->instructions_len - 1].operands[0].ref;
+      ctx->block->instructions_len--;
+    }
+
+	  struct IRInstruction *inst = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+	  inst->operands[inst->operands_len++] = expr_r.operand;
+    inst->operands[inst->operands_len++] = expr_l.operand;
+  }
+
+  else if (expr->expr_binary.left->expr_identifier.symbol->isGlobal) {
 		struct IRInstruction *inst = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
 		inst->operands[inst->operands_len++] = expr_r.operand;
 		expr_l.operand.kind = Operand_Global;

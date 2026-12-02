@@ -112,11 +112,11 @@ void irFunc(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
     arena
   };
 
-  irStmt(decl->decl_function.body, &ctx);
+  struct IRBasicBlock *block = irStmt(decl->decl_function.body, &ctx);
 
-  if (!func->blocks[func->blocks_len - 1]->term) {
-    struct IRInstruction *inst = newInst(OPCODE_RET, NULL, 0, 0, func->blocks[func->blocks_len - 1], &ctx);
-    func->blocks[func->blocks_len - 1]->term = 1;
+  if (!block->term) {
+    struct IRInstruction *inst = newInst(OPCODE_RET, NULL, 0, 0, block, &ctx);
+    block->term = 1;
   }
 }
 

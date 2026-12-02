@@ -133,6 +133,7 @@ void structSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic
   struct Symbol *symbol = newSymbol(table, Symbol_Struct, decl->line, decl->column, decl->decl_struct.name, type);
   type->type_named.symbol = symbol;
   symbol->symbol_struct.items = hashmap_new(table->program->arena, 8);
+  addSymbol(table, symbol);
   for (int i = 0; i < decl->decl_struct.fields_len; i++) {
     struct Field *field = &decl->decl_struct.fields[i];
     resolveType(table, &field->type);
@@ -151,7 +152,6 @@ void structSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic
     hashmap_set(symbol->symbol_struct.items, &method->name, mSymbol, table->program->arena);
   }
   decl->decl_struct.symbol = symbol;
-  addSymbol(table, symbol);
   if (isPublic) hashmap_set(table->exports, &decl->decl_struct.name, symbol, table->program->arena);
 }
 
