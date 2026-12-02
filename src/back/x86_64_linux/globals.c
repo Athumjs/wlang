@@ -24,8 +24,11 @@ static void resolveValue_code(struct IRValue *value, FILE *file) {
     fprintf(file, "%f", value->f);
   else if (value->kind == Value_Double)
     fprintf(file, "%lf", value->d);
-  else if (value->kind == Value_String)
-    fprintf(file, "\"%.*s\"", value->s->length, value->s->start);
+  else if (value->kind == Value_String) {
+    for (int i = 0; i < value->s->length; i++)
+      fprintf(file, "%u, ", (unsigned char)value->s->start[i]);
+    fprintf(file, "0\n");
+  }
 
   else if (value->kind == Value_Array) {
     for (int i = 0; i < value->a.elems_len; i++) {
@@ -50,7 +53,7 @@ void x86_64_linux_globals(struct IRGlobal *globals, size_t globals_len, FILE *fi
 
     fprintf(file, "  %.*s: ", globals[i].name->length, globals[i].name->start);
     if (globals[i].value.constant.kind == Value_String)
-      fprintf(file, ".asciz");
+      fprintf(file, ".byte");
     else resolveType_code(&globals[i].type, file);
     fprintf(file, " ");
     resolveValue_code(&globals[i].value.constant, file);

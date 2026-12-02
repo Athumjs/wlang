@@ -102,9 +102,7 @@ struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr) {
     type->type_array.base = table->scope->varType->type_array.base;
     if (table->scope->varType->type_array.expr != NULL) {
       type->type_array.expr = table->scope->varType->type_array.expr;
-      type->type_array.expr_resolved = resolveSizeArray(table->scope->varType->type_array.expr);
-      if (type->type_array.expr_resolved < 0)
-        errorLang(table->program->filename, expr->line, expr->column, "declared as an array with a negative size");
+      type->type_array.expr_resolved = resolveSizeArray(table->program->filename, table->scope->varType->type_array.expr);
     } else type->type_array.expr_resolved = expr->expr_array.exprs_len;
   }
 
@@ -205,9 +203,7 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
       type->type_array.base = table->scope->varType->type_array.base;
       if (table->scope->varType->type_array.expr != NULL) {
         type->type_array.expr = table->scope->varType->type_array.expr;
-        type->type_array.expr_resolved = resolveSizeArray(table->scope->varType->type_array.expr);
-        if (type->type_array.expr_resolved < 0)
-          errorLang(table->program->filename, expr->line, expr->column, "declared as an array with a negative size");
+        type->type_array.expr_resolved = resolveSizeArray(table->program->filename, table->scope->varType->type_array.expr);
       } else type->type_array.expr_resolved = expr->expr_literal.literal.string.length + 1;
     }
 

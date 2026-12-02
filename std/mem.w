@@ -36,10 +36,10 @@ public set memcmp(s1: *auto, s2: *auto, size: ulong): int {
   return 0;
 }
 
-public set memchr(s: *auto, c: int, size: ulong): *auto {
+public set memchr(s: *auto, ch: int, size: ulong): *auto {
   var ptr: *ubyte = s as *ubyte;
   for (var i: ulong = 0; i < size; i++) {
-    if (ptr[i] != c as ubyte) continue;
+    if (ptr[i] != ch as ubyte) continue;
     return ptr + i;
   }
   return 0 as *auto;

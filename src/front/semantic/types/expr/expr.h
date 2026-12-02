@@ -1,34 +1,44 @@
 #pragma once
 
+#include <utils/error.h>
 #include <utils/nodes.h>
 #include <utils/numeric.h>
 
-static int resolveSizeArray(struct Expr *expr) {
+static int resolveSizeArray(const char *filename, struct Expr *expr) {
   if (expr->kind == Expr_Binary) {
-    int indexL = resolveSizeArray(expr->expr_binary.left);
-    int indexR = resolveSizeArray(expr->expr_binary.right);
+    int indexL = resolveSizeArray(filename, expr->expr_binary.left);
+    int indexR = resolveSizeArray(filename, expr->expr_binary.right);
+    int result = 0;
 
     if (expr->expr_binary.op == TOKEN_PLUS)
-      return indexL + indexR;
+      result = indexL + indexR;
     else if (expr->expr_binary.op == TOKEN_MINUS)
-      return indexL - indexR;
+      result = indexL - indexR;
     else if (expr->expr_binary.op == TOKEN_ASTERISK)
-      return indexL * indexR;
+      result = indexL * indexR;
     else if (expr->expr_binary.op == TOKEN_SLASH)
-      return indexL / indexR;
+      result = indexL / indexR;
+    if (result < 0)
+      errorLang(filename, expr->line, expr->column, "declared as an array with a negative size");
+    return result;
   }
 
   else if (expr->kind == Expr_Literal) {
-    if (expr->expr_literal.kind == LITERAL_INTEGER)
+    if (expr->expr_literal.kind == LITERAL_INTEGER) {
+      if (expr->expr_literal.literal.numInt < 0)
+          errorLang(filename, expr->line, expr->column, "declared as an array with a negative size");
       return expr->expr_literal.literal.numInt;
-    else if (expr->expr_literal.kind == LITERAL_UINTEGER)
+    } else if (expr->expr_literal.kind == LITERAL_UINTEGER) {
+      if (expr->expr_literal.literal.numUint < 0)
+          errorLang(filename, expr->line, expr->column, "declared as an array with a negative size");
       return expr->expr_literal.literal.numUint;
+    }
   }
 
   else if (expr->kind == Expr_Cast)
-    return resolveSizeArray(expr->expr_cast.value);
+    return resolveSizeArray(filename, expr->expr_cast.value);
 
-  return -1;
+  errorLang(filename, expr->line, expr->column, "array size must be a constant integer expression");
 }
 
 static inline uint8_t isNumeric(struct Type *type) {

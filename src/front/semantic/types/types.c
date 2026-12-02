@@ -31,7 +31,7 @@ void typeFunc(struct SymbolTable *table, struct Decl *decl) {
 void typeStruct(struct SymbolTable *table, struct Decl *decl) {
   for (int i = 0; i < decl->decl_struct.fields_len; i++) {
     if (decl->decl_struct.fields[i].type->kind == Type_Array)
-      decl->decl_struct.fields[i].type->type_array.expr_resolved = resolveSizeArray(decl->decl_struct.fields[i].type->type_array.expr);
+      decl->decl_struct.fields[i].type->type_array.expr_resolved = resolveSizeArray(table->program->filename, decl->decl_struct.fields[i].type->type_array.expr);
   }
 
   for (int i = 0; i < decl->decl_struct.methods_len; i++) {

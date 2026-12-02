@@ -402,8 +402,10 @@ void buildSlice(struct IROperand *operand, struct Type *type, struct MIRContext 
     }
   };
 
+  struct IROperand op = *operand;
+  op.op_type = IRTYPE_PTR;
   struct IRInstruction *store = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
-  store->operands[store->operands_len++] = *operand;
+  store->operands[store->operands_len++] = op;
   addOperandRef(2, gep->vl, gep->type, store);
 
   struct IRInstruction *gep2 = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
