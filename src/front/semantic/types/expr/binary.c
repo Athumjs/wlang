@@ -83,6 +83,26 @@ struct Type *typeExprCompare(struct SymbolTable *table, struct Expr *expr) {
       errorLang(table->program->filename, expr->line, expr->column, "operator '%s' cannot be applied to types '%.*s' and '%.*s'",
           tk_names[expr->expr_binary.op], s1.length, s1.start, s2.length, s2.start);
     }
+
+    if (!cmpTT(left, right)) {
+      if (canImplicitConvert(left, right) && !isPointer(left)) {
+        struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+        exp->kind = Expr_Cast;
+        exp->type = right;
+        exp->expr_cast.type = right;
+        exp->expr_cast.value = expr->expr_binary.left;
+        expr->expr_binary.left = exp;
+      } 
+
+      if (canImplicitConvert(right, left) && !isPointer(right)) {
+        struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+        exp->kind = Expr_Cast;
+        exp->type = left;
+        exp->expr_cast.type = left;
+        exp->expr_cast.value = expr->expr_binary.right;
+        expr->expr_binary.right = exp;
+      }
+    }
   }
 
   expr->type = typePrimitive(table, Primitive_Boolean);
@@ -93,7 +113,29 @@ struct Type *typeExprBinary(struct SymbolTable *table, struct Expr *expr) {
   struct Type *left = typeExpr(table, expr->expr_binary.left);
   struct Type *right = typeExpr(table, expr->expr_binary.right);
 
-  if (!canImplicitConvert(left, right) && !canImplicitConvert(right, left) && !(isPointer(left) && isInteger(right)) && !(isPointer(right) && isInteger(left))) {
+  if (isPointer(left) || isPointer(right)) {
+    if (expr->expr_binary.op == TOKEN_MINUS && cmpTT(left, right)) {
+      expr->type = typePrimitive(table, Primitive_Long);
+      return expr->type;
+    }
+
+    else if ((expr->expr_binary.op == TOKEN_PLUS || expr->expr_binary.op == TOKEN_MINUS) && isInteger(right)) {
+      expr->type = left;
+      return expr->type;
+    }
+
+    else if (expr->expr_binary.op == TOKEN_PLUS && isInteger(left)) {
+      expr->type = right;
+      return expr->type;
+    }
+
+    struct String s1 = getType(left, table->program->arena);
+    struct String s2 = getType(right, table->program->arena);
+    errorLang(table->program->filename, expr->line, expr->column, "operator '%s' cannot be applied to types '%.*s' and '%.*s'",
+          tk_names[expr->expr_binary.op], s1.length, s1.start, s2.length, s2.start);
+  }
+
+  if (!canImplicitConvert(left, right) && !canImplicitConvert(right, left)) {
       struct String s1 = getType(left, table->program->arena);
       struct String s2 = getType(right, table->program->arena);
       errorLang(table->program->filename, expr->line, expr->column, "operator '%s' cannot be applied to types '%.*s' and '%.*s'",
@@ -124,6 +166,6 @@ struct Type *typeExprBinary(struct SymbolTable *table, struct Expr *expr) {
     }
   }
 
-  expr->type = isPointer(right) ? right : left;
-  return left;
+  expr->type = left;
+  return expr->type;
 }

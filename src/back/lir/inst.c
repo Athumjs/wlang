@@ -237,7 +237,6 @@ void lir_cmp(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct 
 void lir_br(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct LIRContext *ctx) {
   struct IRInstruction *ircond = getInst(ctx->func, irinst->operands[0].ref);
   enum LIRCmp cond = LIRCMP_Eq;
-  struct LIRInstruction *inst = lir_newInst(LIR_JCOND, 2, block, ctx->arena);
   block->sucs = arena_alloc(ctx->arena, 2 * sizeof(int64_t));
   block->sucs_len = 2;
   block->sucs[0] = irinst->operands[1].ref;
@@ -275,7 +274,7 @@ void lir_br(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct L
         cond = LIRCMP_ULe;
         break;
     }
-  } else {
+  } else if (ircond->opcode == OPCODE_FCMP) {
     switch (ircond->operands[0].cmp.fcmp) {
       case FCMP_OEq:
         cond = LIRCMP_Eq;
@@ -296,8 +295,16 @@ void lir_br(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct L
         cond = LIRCMP_ULe;
         break;
     }
+  } else {
+    struct LIRInstruction *inst = lir_newInst(LIR_CMP, 2, block, ctx->arena);
+    lir_addOperandConst(0, &irinst->type, inst);
+    lir_operand(inst, &irinst->operands[0], ctx);
+    inst->operands[0].size = 1;
+    inst->operands[1].size = 1;
+    cond = LIRCMP_Ne;
   }
 
+  struct LIRInstruction *inst = lir_newInst(LIR_JCOND, 2, block, ctx->arena);
   lir_addOperandConst(cond, &irinst->type, inst);
   lir_operand(inst, &irinst->operands[1], ctx);
   struct LIRInstruction *jmp = lir_newInst(LIR_JMP, 1, block, ctx->arena);

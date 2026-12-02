@@ -25,3 +25,22 @@ public set memmove(dst: *auto, src: *auto, size: ulong): *auto {
   }
   return dst;
 }
+
+public set memcmp(s1: *auto, s2: *auto, size: ulong): int {
+  var s1_ptr: *ubyte = s1 as *ubyte;
+  var s2_ptr: *ubyte = s2 as *ubyte;
+  for (var i: ulong = 0; i < size; i++) {
+    if (s1_ptr[i] == s2_ptr[i]) continue;
+    return (s1_ptr[i] as int) - (s2_ptr[i] as int);
+  }
+  return 0;
+}
+
+public set memchr(s: *auto, c: int, size: ulong): *auto {
+  var ptr: *ubyte = s as *ubyte;
+  for (var i: ulong = 0; i < size; i++) {
+    if (ptr[i] != c as ubyte) continue;
+    return ptr + i;
+  }
+  return 0 as *auto;
+}

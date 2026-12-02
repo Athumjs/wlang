@@ -41,7 +41,8 @@ static struct Flow stmtFor(struct SymbolTable *table, struct Stmt *stmt) {
   if (stmt->stmt_for.condition == NULL) {
     flow.next = flow.break_;
     flow.return_ = flow.return_;
-  }
+  } else
+    flow.next = 1;
 
   return flow;
 }
