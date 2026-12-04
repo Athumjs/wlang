@@ -132,7 +132,8 @@ void structSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic
   struct Type *type = newTypeNamed(table, decl->decl_struct.name);
   struct Symbol *symbol = newSymbol(table, Symbol_Struct, decl->line, decl->column, decl->decl_struct.name, type);
   type->type_named.symbol = symbol;
-  symbol->symbol_struct.items = hashmap_new(table->program->arena, 8);
+  symbol->symbol_struct.public = hashmap_new(table->program->arena, 8);
+  symbol->symbol_struct.private = hashmap_new(table->program->arena, 8);
   addSymbol(table, symbol);
   for (int i = 0; i < decl->decl_struct.fields_len; i++) {
     struct Field *field = &decl->decl_struct.fields[i];
@@ -140,7 +141,7 @@ void structSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic
     struct Symbol *fSymbol = newSymbol(table, Symbol_Variable, field->line, field->column, field->name, field->type);
     fSymbol->symbol_variable.isConst = 0;
     fSymbol->index = i;
-    hashmap_set(symbol->symbol_struct.items, &field->name, fSymbol, table->program->arena);
+    hashmap_set(field->private ? symbol->symbol_struct.private : symbol->symbol_struct.public, &field->name, fSymbol, table->program->arena);
   }
 
   for (int i = 0; i < decl->decl_struct.methods_len; i++) {
@@ -149,7 +150,7 @@ void structSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic
     struct Symbol *mSymbol = newSymbol(table, Symbol_Function, method->line, method->column, method->name, type);
     mSymbol->symbol_function.params = method->params;
     mSymbol->symbol_function.params_len = method->params_len;
-    hashmap_set(symbol->symbol_struct.items, &method->name, mSymbol, table->program->arena);
+    hashmap_set(method->private ? symbol->symbol_struct.private : symbol->symbol_struct.public, &method->name, mSymbol, table->program->arena);
   }
   decl->decl_struct.symbol = symbol;
   if (isPublic) hashmap_set(table->exports, &decl->decl_struct.name, symbol, table->program->arena);
@@ -164,6 +165,16 @@ void resolveSymbols(struct SymbolTable *table) {
       else if (decl->kind == Decl_Function) funcSymbol(table, decl, 1);
       else if (decl->kind == Decl_Enum) enumSymbol(table, decl, 1);
       else if (decl->kind == Decl_Struct) structSymbol(table, decl, 1);
+      else errorLang(table->program->filename, decl->line, decl->column, "cannot apply 'public' to this declaration");
+    }
+
+    else if (decl->kind == Decl_Private) {
+      decl = decl->decl_private;
+      if (decl->kind == Decl_Variable) varSymbol(table, decl, 0);
+      else if (decl->kind == Decl_Function) funcSymbol(table, decl, 0);
+      else if (decl->kind == Decl_Enum) enumSymbol(table, decl, 0);
+      else if (decl->kind == Decl_Struct) structSymbol(table, decl, 0);
+      else errorLang(table->program->filename, decl->line, decl->column, "cannot apply 'private' to this declaration");
     }
 
     else if (decl->kind == Decl_Variable) varSymbol(table, decl, 0);

@@ -54,6 +54,9 @@ void typeVar(struct SymbolTable *table, struct Decl *decl) {
       lvalue->type = var->type;
     }
 
+    if (var->symbol->type->kind == Type_Named)
+      var->symbol->needAlloca = 1;
+
     table->scope->varType = NULL;
   }
 }

@@ -123,6 +123,8 @@ struct IRExpr irCall(struct Expr *expr, struct MIRContext *ctx) {
     }
   };
 
+  struct IRInstruction *ret = NULL;
+
   if (expr->expr_call.callee->kind == Expr_Member) {
     *operand.call.operand = (struct IROperand){
       .kind = Operand_String,
@@ -130,19 +132,77 @@ struct IRExpr irCall(struct Expr *expr, struct MIRContext *ctx) {
       .string = &expr->expr_call.callee->expr_member.member->expr_identifier.symbol->name
     };
 
-    operand.call.args = arena_alloc(ctx->arena, (expr->expr_call.args_len + 1) * sizeof(struct IROperand));
+    uint8_t has_sret = operand.op_type.kind == IRTYPEK_STRUCT && expr->expr_call.callee->expr_member.obj->expr_identifier.symbol->kind != Symbol_Struct;
+    operand.call.args = arena_alloc(ctx->arena, (expr->expr_call.args_len + 1 + (has_sret ? 1 : 0)) * sizeof(struct IROperand));
     operand.call.args_len++;
-    struct IRDef *def = readVariable(ctx->func->ssa, &expr->expr_call.callee->expr_member.obj->expr_identifier.name, resolveTypeIR(ctx->module, expr->expr_call.callee->expr_member.obj->expr_identifier.symbol->type, ctx->arena), ctx->block, ctx->arena);
+
+    struct IRInstruction *inst = NULL;
+
+    if (expr->expr_call.callee->expr_member.obj->expr_identifier.symbol->kind == Symbol_Struct) {
+      inst = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
+      inst->elem_type = resolveTypeIR(ctx->module, expr->expr_call.callee->expr_member.obj->expr_identifier.symbol->type, ctx->arena);
+      ret = inst;
+    } else {
+      struct IRDef *def = readVariable(ctx->func->ssa, &expr->expr_call.callee->expr_member.obj->expr_identifier.name, resolveTypeIR(ctx->module, expr->expr_call.callee->expr_member.obj->expr_identifier.symbol->type, ctx->arena), ctx->block, ctx->arena);
+      inst = getInst(ctx->func, def->vl);
+    }
+
     operand.call.args[0] = (struct IROperand){
       .kind = Operand_Register,
-      .op_type = def->inst->type,
-      .ref = def->inst->vl
+      .op_type = inst->type,
+      .ref = inst->vl
     };
+    if (ret == NULL && operand.op_type.kind == IRTYPEK_STRUCT) {
+      ret = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
+      ret->elem_type = operand.op_type;
+      operand.call.args[operand.call.args_len++] = (struct IROperand){
+        .kind = Operand_Register,
+        .op_type = IRTYPE_PTR,
+        .ref = ret->vl
+      };
+    }
+  } else if (expr->expr_call.callee->kind == Expr_This) {
+    struct Symbol *member = hashmap_get(expr->expr_call.callee->expr_this.symbol->symbol_struct.public, &expr->expr_call.callee->expr_this.str);
+    if (member == NULL) member = hashmap_get(expr->expr_call.callee->expr_this.symbol->symbol_struct.private, &expr->expr_call.callee->expr_this.str);
+    *operand.call.operand = (struct IROperand){
+      .kind = Operand_String,
+      .op_type = resolveTypeIR(ctx->module, member->type, ctx->arena),
+      .string = &member->name
+    };
+
+    uint8_t has_sret = operand.op_type.kind == IRTYPEK_STRUCT;
+    operand.call.args = arena_alloc(ctx->arena, (expr->expr_call.args_len + 1 + (has_sret ? 1 : 0)) * sizeof(struct IROperand));
+    operand.call.args_len++;
+
+    operand.call.args[0] = (struct IROperand){
+      .kind = Operand_Register,
+      .op_type = ctx->func->params[0].type,
+      .ref = ctx->func->params[0].vl
+    };
+    if (has_sret) {
+      ret = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
+      ret->elem_type = operand.op_type;
+      operand.call.args[operand.call.args_len++] = (struct IROperand){
+        .kind = Operand_Register,
+        .op_type = IRTYPE_PTR,
+        .ref = ret->vl
+      };
+    }
   } else {
     struct IRExpr expr_c = irExpr(expr->expr_call.callee, ctx);
     ctx->block = expr_c.block;
     *operand.call.operand = expr_c.operand;
-    operand.call.args = arena_alloc(ctx->arena, expr->expr_call.args_len * sizeof(struct IROperand));
+    uint8_t has_sret = operand.op_type.kind == IRTYPEK_STRUCT;
+    operand.call.args = arena_alloc(ctx->arena, (expr->expr_call.args_len + (has_sret ? 1 : 0)) * sizeof(struct IROperand));
+    if (has_sret) {
+      ret = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
+      ret->elem_type = operand.op_type;
+      operand.call.args[operand.call.args_len++] = (struct IROperand){
+        .kind = Operand_Register,
+        .op_type = IRTYPE_PTR,
+        .ref = ret->vl
+      };
+    }
   }
 
   for (int i = 0; i < expr->expr_call.args_len; i++) {
@@ -161,8 +221,16 @@ struct IRExpr irCall(struct Expr *expr, struct MIRContext *ctx) {
   struct IRInstruction *inst = newInst(OPCODE_CALL, expr->type, 1, 1, ctx->block, ctx);
   inst->operands[inst->operands_len++] = operand;
 
+  if (ret != NULL) {
+    return (struct IRExpr){
+      .operand = (struct IROperand){
+        .kind = Operand_Register,
+        .ref = ret->vl
+      }
+    };
+  }
+
   return (struct IRExpr){
-    .inst = inst,
     .operand = (struct IROperand){
       .kind = Operand_Register,
       .ref = inst->vl

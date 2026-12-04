@@ -3,7 +3,7 @@
 #include <utils/numeric.h>
 #include <string.h>
 
-void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
+void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena, uint8_t is_public) {
   for (int i = 0; i < decl->decl_variable.vars_len; i++) {
     struct Var *var = &decl->decl_variable.vars[i];
     if (module->globals_len == module->globals_cap) {
@@ -28,6 +28,7 @@ void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
     int index = module->globals_len++;
     struct IRGlobal global = (struct IRGlobal){
       .name = str,
+      .public = is_public,
       .type = resolveTypeIR(module, var->symbol->type, arena),
       .is_extern = decl->decl_variable.is_extern,
       .value = (struct IROperand){
@@ -90,7 +91,7 @@ void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
   }
 }
 
-void irFunc(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
+void irFunc(struct Decl *decl, struct IRModule *module, struct Arena *arena, uint8_t is_public) {
   if (decl->decl_function.is_extern) return;
   struct String *str = arena_alloc(arena, sizeof(struct String));
   *str = decl->decl_function.name;
@@ -103,7 +104,30 @@ void irFunc(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
     decl->decl_function.symbol->name = *str;
   }
 
-  struct IRFunction *func = newFunc(str, decl->decl_function.params_len, &decl->decl_function.params, module, arena);
+  struct IRFunction *func = newFunc(str, 0, &decl->decl_function.params, module, arena);
+  func->public = is_public;
+  func->sret_vl = -1;
+
+  if (decl->decl_function.retType->kind == Type_Named || decl->decl_function.retType->kind == Type_Slice) {
+    func->params_len = decl->decl_function.params_len + 1; 
+    func->sret_vl = 1;
+  } else
+    func->params_len = decl->decl_function.params_len; 
+
+  func->params = arena_alloc(arena, func->params_len * sizeof(struct IRParameter));
+
+  if (func->sret_vl != -1) {
+    func->params[0].type = IRTYPE_PTR;
+    func->params[0].vl = func->reg++;
+    func->sret_vl = func->params[0].vl;
+  }
+
+  int offset = (func->sret_vl != -1 ? 1 : 0);
+  for (int j = offset; j < func->params_len; j++) {
+    func->params[j].type = resolveTypeIR(module, decl->decl_function.params[j - offset].type, arena);
+    func->params[j].vl = func->reg++;
+    setCurrentDef(func->ssa, &decl->decl_function.params[j - offset].name, 1, func->params[j].vl, func->params[j].type, func->blocks[0], arena);
+  }
 
   struct MIRContext ctx = {
     module,
@@ -120,7 +144,7 @@ void irFunc(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
   }
 }
 
-void irStruct(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
+void irStruct(struct Decl *decl, struct IRModule *module, struct Arena *arena, uint8_t is_public) {
   if (module->globals_len == module->globals_cap) {
     size_t oldCap = module->globals_cap;
     module->globals_cap *= 2;
@@ -160,6 +184,7 @@ void irStruct(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
   int index = module->globals_len++;
   struct IRGlobal global = (struct IRGlobal){
     .name = &decl->decl_struct.name,
+    .public = is_public,
     .type = type,
     .value = (struct IROperand){
       .kind = Operand_Type,
@@ -179,20 +204,35 @@ void irStruct(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
     snprintf(buffer, len, "_W_%s_%.*s_%.*s", module->name, decl->decl_struct.name.length, decl->decl_struct.name.start, method->name.length, method->name.start);
     *name = (struct String){ .start = buffer, .length = len - 1 };
     struct IRFunction *func = newFunc(name, 0, &method->params, module, arena);
-    struct Symbol *symbol = hashmap_get(decl->decl_struct.symbol->symbol_struct.items, &method->name);
+    func->sret_vl = -1;
+    struct Symbol *symbol = NULL;
+
+    if (!method->private) {
+      func->public = is_public;
+      symbol = hashmap_get(decl->decl_struct.symbol->symbol_struct.public, &method->name);
+    } else symbol = hashmap_get(decl->decl_struct.symbol->symbol_struct.private, &method->name);
+
     symbol->name = *name;
-    func->params_len = method->params_len + 1;
+    if ((method->retType->kind == Type_Named || method->retType->kind == Type_Slice) && !cmpTT(method->retType, decl->decl_struct.symbol->type)) {
+      func->params_len = method->params_len + 2;
+      func->sret_vl = 1;
+    } else
+      func->params_len = method->params_len + 1;
     func->params = arena_alloc(arena, func->params_len * sizeof(struct IRParameter));
-    func->params[0].type = (struct IRType){
-      .kind = IRTYPEK_OTHER,
-      .other = IRTYPE_ptr
-    };
+    func->params[0].type = IRTYPE_PTR; 
     func->params[0].vl = func->reg++;
-    setCurrentDef(func->ssa, &decl->decl_struct.symbol->name, 1, &func->params[0], func->blocks[0], arena);
-    for (int j = 1; j < func->params_len; j++) {
-      func->params[j].type = resolveTypeIR(module, method->params[j - 1].type, arena);
+    setCurrentDef(func->ssa, &decl->decl_struct.symbol->name, 1, func->params[0].vl, func->params[0].type, func->blocks[0], arena);
+
+    if (func->sret_vl != -1) {
+      func->params[1].type = IRTYPE_PTR;
+      func->params[1].vl = func->reg++;
+      func->sret_vl = func->params[1].vl;
+    }
+
+    for (int j = 1 + (func->sret_vl != -1 ? 1 : 0); j < func->params_len; j++) {
+      func->params[j].type = resolveTypeIR(module, method->params[j - 1 - (func->sret_vl != -1 ? 1 : 0)].type, arena);
       func->params[j].vl = func->reg++;
-      setCurrentDef(func->ssa, &method->params[j - 1].name, 1, &func->params[j], func->blocks[0], arena);
+      setCurrentDef(func->ssa, &method->params[j - 1 - (func->sret_vl != -1 ? 1 : 0)].name, 1, func->params[j].vl, func->params[j].type, func->blocks[0], arena);
     }
 
     struct MIRContext ctx = {
@@ -211,15 +251,22 @@ void irStruct(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
 }
 
 void irGlobal(struct Decl *decl, struct IRModule *module, struct Arena *arena) {
-  if (decl->kind == Decl_Variable) irVar(decl, module, arena);
-  else if (decl->kind == Decl_Function) irFunc(decl, module, arena);
+  if (decl->kind == Decl_Variable) irVar(decl, module, arena, 0);
+  else if (decl->kind == Decl_Function) irFunc(decl, module, arena, 0);
 
   else if (decl->kind == Decl_Public) {
-    irGlobal(decl->decl_public, module, arena);
-    if (decl->decl_public->kind == Decl_Function)
-      module->functions[module->functions_len - 1].public = 1;
-    else module->globals[module->globals_len - 1].public = 1;
+    decl = decl->decl_public;
+    if (decl->kind == Decl_Variable) irVar(decl, module, arena, 1);
+    else if (decl->kind == Decl_Function) irFunc(decl, module, arena, 1);
+    else if (decl->kind == Decl_Struct) irStruct(decl, module, arena, 1);
   }
 
-  else if (decl->kind == Decl_Struct) irStruct(decl, module, arena);
+  else if (decl->kind == Decl_Private) {
+    decl = decl->decl_private;
+    if (decl->kind == Decl_Variable) irVar(decl, module, arena, 0);
+    else if (decl->kind == Decl_Function) irFunc(decl, module, arena, 0);
+    else if (decl->kind == Decl_Struct) irStruct(decl, module, arena, 0);
+  }
+
+  else if (decl->kind == Decl_Struct) irStruct(decl, module, arena, 0);
 }

@@ -50,16 +50,22 @@ void lirgen(struct LIRFunction *func, struct Arch *arch, struct IRFunction *irfu
   func->blocks[0].instructions_cap = irfunc->params_len + 1;
   func->blocks[0].instructions_len = 0;
 
+  size_t int_args = 0;
+  size_t float_args = 0;
+  size_t stack_args = 0;
   for (int i = 0; i < irfunc->params_len; i++) {
     struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, &func->blocks[0], arena);
     int64_t reg = -1;
     if (irfunc->params[i].type.kind == IRTYPEK_OTHER &&
         (irfunc->params[i].type.other == IRTYPE_f32 || irfunc->params[i].type.other == IRTYPE_f64)) {
-      if (i < arch->arg_fregisters_len) reg = arch->arg_registers[i + arch->arg_iregisters_len];
-    } else
-      if (i < arch->arg_iregisters_len) reg = arch->arg_registers[i];
+      if (float_args < arch->arg_fregisters_len) reg = arch->arg_registers[float_args + arch->arg_iregisters_len];
+      float_args++;
+    } else {
+      if (int_args < arch->arg_iregisters_len) reg = arch->arg_registers[int_args];
+      int_args++;
+    }
     if (reg != -1) lir_addOperandReg(0, reg, &irfunc->params[i].type, is_float(&irfunc->params[i].type), inst, &ctx);
-    else lir_addOperandAddress(3, arch->stack_base_register, 0, -1, 0, 16 + (i * 8), 0, &irfunc->params[i].type, inst, &ctx);
+    else lir_addOperandAddress(3, arch->stack_base_register, 0, -1, 0, 16 + (stack_args++ * 8), 0, &irfunc->params[i].type, inst, &ctx);
     lir_addOperandReg(1, irfunc->params[i].vl, &irfunc->params[i].type, is_float(&irfunc->params[i].type), inst, &ctx);
   }
 

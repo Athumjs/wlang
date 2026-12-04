@@ -3,7 +3,7 @@
 void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arch) {
   uint8_t is_float = 0;
   for (int i = 0; i < inst->operands_len; i++) {
-    if (inst->operands[i].kind != LIR_Register || inst->operands[i].reg < arch->iregisters_len) continue;
+    if (!inst->operands[i].is_float) continue;
     is_float = 1;
     break;
   }
@@ -12,8 +12,8 @@ void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arc
   else if (inst->opcode == LIR_LOAD) fprintf(file, "  lea");
   else if (inst->opcode == LIR_ADD) fprintf(file, "  add");
   else if (inst->opcode == LIR_SUB) fprintf(file, "  sub");
-  else if (inst->opcode == LIR_MUL) fprintf(file, "  imul");
-  else if (inst->opcode == LIR_DIV) fprintf(file, "  %s", inst->is_unsigned ? "div" : "idiv");
+  else if (inst->opcode == LIR_MUL) fprintf(file, "  %s", is_float ? "mul" : "imul");
+  else if (inst->opcode == LIR_DIV) fprintf(file, "  %s", is_float || inst->is_unsigned ? "div" : "idiv");
   else if (inst->opcode == LIR_AND) fprintf(file, "  and");
   else if (inst->opcode == LIR_XOR) fprintf(file, "  xor");
   else if (inst->opcode == LIR_OR) fprintf(file, "  or");
@@ -21,7 +21,7 @@ void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arc
   else if (inst->opcode == LIR_ASR) fprintf(file, "  sar");
   else if (inst->opcode == LIR_LSR) fprintf(file, "  shr");
   else if (inst->opcode == LIR_CMP) fprintf(file, "  cmp");
-  else if (inst->opcode == LIR_FCMP) fprintf(file, "  comi");
+  else if (inst->opcode == LIR_FCMP) fprintf(file, "  ucomi");
   
   else if (inst->opcode == LIR_CALL) {
     fprintf(file, "  call ");
@@ -77,15 +77,18 @@ void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arc
   }
 
   else if (inst->opcode == LIR_CVT) {
-    uint8_t org_is_float = inst->operands[0].reg >= arch->iregisters_len;
-    uint8_t dst_is_float = inst->operands[inst->operands_len - 1].reg >= arch->iregisters_len;
+    uint8_t org_is_float = inst->operands[0].is_float;
+    uint8_t dst_is_float = inst->operands[inst->operands_len - 1].is_float;
 
-    if (org_is_float)
-      fprintf(file, "  cvtt%s2", x86_64_linux_inst_size(inst->operands[0].size, 1));
-    else fprintf(file, "  cvtsi2");
+    if (org_is_float && !dst_is_float)
+      fprintf(file, "  cvtt%s2si ", x86_64_linux_inst_size(inst->operands[0].size, 1));
+    else if (!org_is_float && dst_is_float) fprintf(file, "  cvtsi2%s ", x86_64_linux_inst_size(inst->operands[1].size, 1));
 
-    if (!dst_is_float)
-      fprintf(file, "si");
+    x86_64_linux_operand(&inst->operands[0], file);
+    fprintf(file, ", ");
+    x86_64_linux_operand(&inst->operands[1], file);
+    fprintf(file, "\n");
+    return;
   }
 
   else if (inst->opcode == LIR_RET) {

@@ -54,7 +54,6 @@ struct IRExpr irCast(struct Expr *expr, struct MIRContext *ctx) {
   addOperandType(expr->expr_cast.type, inst, ctx);
 
   return (struct IRExpr){
-    .inst = inst,
     .operand = (struct IROperand){
       .kind = Operand_Register,
       .ref = inst->vl
@@ -78,7 +77,6 @@ struct IRExpr irUnary(struct Expr *expr, struct MIRContext *ctx) {
     };
 
     return (struct IRExpr){
-      .inst = inst,
       .operand = (struct IROperand){
         .kind = Operand_Register,
         .ref = inst->vl
@@ -91,7 +89,6 @@ struct IRExpr irUnary(struct Expr *expr, struct MIRContext *ctx) {
     inst->operands[inst->operands_len++] = expr_o.operand;
 
     return (struct IRExpr){
-      .inst = inst,
       .operand = (struct IROperand){
         .kind = Operand_Register,
         .ref = inst->vl
@@ -108,14 +105,35 @@ struct IRExpr irUnary(struct Expr *expr, struct MIRContext *ctx) {
   }
 
   else if (expr->expr_unary.op == TOKEN_MINUS) {
-    if (expr_o.operand.constant.kind == Value_Int)
-      expr_o.operand.constant.i = -expr_o.operand.constant.i;
-    else if (expr_o.operand.constant.kind == Value_Float)
-      expr_o.operand.constant.f = -expr_o.operand.constant.f;
-    else expr_o.operand.constant.d = -expr_o.operand.constant.d;
+    struct IRInstruction *inst = newInst(isFloating(expr->expr_unary.arg->type) ? OPCODE_FSUB : OPCODE_SUB, expr->type, 1, 2, ctx->block, ctx);
+    if (inst->opcode == OPCODE_SUB) {
+      inst->operands[inst->operands_len++] = (struct IROperand){
+        .kind = Operand_Constant,
+        .op_type = resolveTypeIR(ctx->module, expr->type, ctx->arena),
+        .constant = (struct IRValue){
+          .kind = Value_Int,
+          .i = 0
+        }
+      };
+    } else {
+      inst->operands[inst->operands_len++] = (struct IROperand){
+        .kind = Operand_Constant,
+        .op_type = resolveTypeIR(ctx->module, expr->type, ctx->arena),
+        .constant = (struct IRValue){
+          .kind = Value_Float,
+          .f = 0
+        }
+      };
+    }
+    inst->operands[inst->operands_len++] = expr_o.operand;
   }
 
   else if (expr->expr_unary.op == TOKEN_INCREMENT || expr->expr_unary.op == TOKEN_DECREMENT) {
+    struct IROperand addr = {0};
+
+    if (ctx->block->instructions[ctx->block->instructions_len - 1].opcode == OPCODE_LOAD)
+      addr = ctx->block->instructions[ctx->block->instructions_len - 1].operands[0];
+
     struct IRInstruction *inst = newInst(expr->expr_unary.op == TOKEN_INCREMENT ? OPCODE_ADD : OPCODE_SUB, expr->type, 1, 2, ctx->block, ctx);
     inst->operands[inst->operands_len++] = expr_o.operand;
     inst->operands[inst->operands_len++] = (struct IROperand){
@@ -132,11 +150,18 @@ struct IRExpr irUnary(struct Expr *expr, struct MIRContext *ctx) {
       .ref = inst->vl
     };
 
+    if (expr->expr_unary.arg->kind != Expr_Identifier) {
+	    struct IRInstruction *store = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+      store->operands[store->operands_len++] = res;
+      store->operands[store->operands_len++] = addr;
+      return (struct IRExpr){
+        .operand = expr->expr_unary.prefix ? res : expr_o.operand
+      };
+    }
+
     if (!expr->expr_unary.prefix) {
       struct IRDef *def = readVariable(ctx->func->ssa, &expr->expr_unary.arg->expr_identifier.name, resolveTypeIR(ctx->module, expr->expr_unary.arg->expr_identifier.symbol->type, ctx->arena), ctx->block, ctx->arena);
-      if (def->isParam)
-        res.ref = def->param->vl;
-      else res.ref = def->inst->vl;
+      res.ref = def->vl;
     }
 
     if (expr->expr_unary.arg->expr_identifier.symbol->isGlobal) {
@@ -146,10 +171,9 @@ struct IRExpr irUnary(struct Expr *expr, struct MIRContext *ctx) {
       store->operands[store->operands_len++] = expr_o.operand;
       expr_o.operand.kind = Operand_Register;
       return (struct IRExpr){0};
-    } else setCurrentDef(ctx->func->ssa, &expr->expr_unary.arg->expr_identifier.name, 0, inst, ctx->block, ctx->arena);
+    } else setCurrentDef(ctx->func->ssa, &expr->expr_unary.arg->expr_identifier.name, 0, inst->vl, inst->type, ctx->block, ctx->arena);
 
     return (struct IRExpr){
-      .inst = inst,
       .operand = res
     };
   }

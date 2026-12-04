@@ -55,7 +55,6 @@ struct IRExpr irStructExpr(struct Expr *expr, struct MIRContext *ctx) {
   fillStruct(inst->vl, &type, expr, ctx);
 
   return (struct IRExpr){
-    .inst = inst,
     .operand = (struct IROperand){
       .kind = Operand_Register,
       .ref = inst->vl
@@ -109,7 +108,6 @@ struct IRExpr irArray(struct Expr *expr, struct MIRContext *ctx) {
   inst->elem_type = resolveTypeIR(ctx->module, expr->type, ctx->arena);
   fillArray(inst->vl, expr, ctx);
   return (struct IRExpr){
-    .inst = inst,
     .operand = (struct IROperand){
       .kind = Operand_Register,
       .ref = inst->vl
@@ -138,14 +136,15 @@ struct IRExpr irId(struct Expr *expr, struct MIRContext *ctx) {
     struct IRDef *def = readVariable(ctx->func->ssa, &symbol->name, resolveTypeIR(ctx->module, symbol->type, ctx->arena), ctx->block, ctx->arena);
 
     if (def->isParam) {
-      vl = def->param->vl;
+      vl = def->vl;
     } else {
-      if (def->inst->opcode == OPCODE_ALLOCA && def->inst->elem_type.kind != IRTYPEK_STRUCT && def->inst->elem_type.kind != IRTYPEK_ARRAY) {
+      struct IRInstruction *d_inst = getInst(ctx->func, def->vl);
+      if (d_inst->opcode == OPCODE_ALLOCA && d_inst->elem_type.kind != IRTYPEK_STRUCT && d_inst->elem_type.kind != IRTYPEK_ARRAY) {
         struct IRInstruction *inst = newInst(OPCODE_LOAD, NULL, 1, 1, ctx->block, ctx);
-        addOperandRef(2, def->inst->vl, def->inst->elem_type, inst);
-        inst->type = def->inst->elem_type;
+        addOperandRef(2, d_inst->vl, d_inst->elem_type, inst);
+        inst->type = d_inst->elem_type;
         vl = inst->vl;
-      } else vl = def->inst->vl;
+      } else vl = d_inst->vl;
     }
   };
 
@@ -158,6 +157,15 @@ struct IRExpr irId(struct Expr *expr, struct MIRContext *ctx) {
 }
 
 struct IRExpr irThis(struct Expr *expr, struct MIRContext *ctx) {
+  if (expr->expr_this.str.start == NULL) {
+    return (struct IRExpr){
+      .operand = (struct IROperand){
+        .kind = Operand_Register,
+        .ref = ctx->func->params[0].vl
+      }
+    };
+  }
+
   struct IRInstruction *inst = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
   inst->elem_type = expr->expr_this.symbol->symbol_struct.type;
   addOperandRef(2, 0, inst->elem_type, inst);
@@ -172,7 +180,8 @@ struct IRExpr irThis(struct Expr *expr, struct MIRContext *ctx) {
     }
   };
 
-  struct Symbol *symbol = hashmap_get(expr->expr_this.symbol->symbol_struct.items, &expr->expr_this.str);
+  struct Symbol *symbol = hashmap_get(expr->expr_this.symbol->symbol_struct.public, &expr->expr_this.str);
+  if (symbol == NULL) symbol = hashmap_get(expr->expr_this.symbol->symbol_struct.private, &expr->expr_this.str);
 
   inst->operands[inst->operands_len++] = (struct IROperand){
     .kind = Operand_Constant,

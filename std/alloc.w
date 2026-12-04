@@ -1,5 +1,7 @@
 extern set syscall_(num: long, ...): *auto;
 
+import std.mem;
+
 struct Header {
   size: ulong;
   is_free: bool;
@@ -49,6 +51,24 @@ public set alloc(size: ulong): *auto {
   split(new, size);
   new.is_free = false;
   return (new as *ubyte) + sizeof Header;
+}
+
+public set realloc(ptr: *auto, size: ulong): *auto {
+  if (ptr == null) return alloc(size);
+
+  if (size == 0) {
+    free(ptr);
+    return null;
+  }
+
+  var h = ((ptr as *ubyte) - sizeof Header) as *Header;
+  if (h.size >= size) return ptr;
+
+  var new_ptr = alloc(size);
+  if (new_ptr == null) return null;
+  std::mem::memcpy(new_ptr, ptr, h.size);
+  free(ptr);
+  return new_ptr;
 }
 
 public set free(ptr: *auto): void {

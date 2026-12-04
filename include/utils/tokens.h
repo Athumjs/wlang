@@ -6,6 +6,7 @@
   X(TOKEN_IMPORT, "import") \
   X(TOKEN_USING, "using") \
   X(TOKEN_PUBLIC, "public") \
+  X(TOKEN_PRIVATE, "private") \
   X(TOKEN_CONST, "const") \
   X(TOKEN_VAR, "var") \
   X(TOKEN_SET, "set") \

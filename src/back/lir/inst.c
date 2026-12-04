@@ -63,6 +63,10 @@ void lir_div(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct 
   lir_operand(inst, &irinst->operands[0], ctx);
   lir_addOperandReg(0, ctx->arch->div_register, &irinst->type, 0, inst, ctx);
 
+  struct LIRInstruction *clr = lir_newInst(LIR_COPY, 2, block, ctx->arena);
+  lir_addOperandConst(0, &irinst->type, clr);
+  lir_addOperandReg(0, ctx->arch->rem_register, &irinst->type, 0, clr, ctx);
+
   if (irinst->opcode != OPCODE_UDIV && irinst->opcode != OPCODE_UREM) {
  #if defined(__x86_64__) || defined(_M_X64)
   // EAX:EDX x86

@@ -244,17 +244,43 @@ void register_allocation(struct Live *live, struct LIRFunction *func, struct Arc
       }
 
       if (inst->operands_len != 2) continue;
+
+      if (inst->opcode != LIR_COPY && (inst->operands[0].kind == LIR_Float || inst->operands[0].is_float || inst->opcode == LIR_CVT) && (inst->operands[1].kind == LIR_Global || inst->operands[1].kind == LIR_Address)) {
+        uint8_t is_float = (inst->opcode == LIR_CVT) ?
+          inst->operands[1].is_float :
+          inst->operands[0].is_float;
+        struct LIRInstruction *cp = add_inst(LIR_COPY, 2, &func->blocks[i], arena, j);
+        cp->operands[cp->operands_len++] = func->blocks[i].instructions[j + 1].operands[1];
+        cp->operands[0].is_float = is_float;
+        cp->operands[cp->operands_len++] = (struct LIROperand){
+          .kind = LIR_Register,
+          .reg = is_float ? arch->tmp_fregister : arch->tmp_iregister,
+          .is_float = is_float,
+          .size = cp->operands[0].size
+        };
+        func->blocks[i].instructions[j + 1].operands[1] = cp->operands[1];
+        j++;
+        struct LIRInstruction *cp2 = add_inst(LIR_COPY, 2, &func->blocks[i], arena, j + 1);
+        cp2->operands[cp2->operands_len++] = cp->operands[1];
+        cp2->operands[cp2->operands_len++] = cp->operands[0];
+        j++;
+        continue;
+      }
+
       if ((inst->operands[0].kind != LIR_Address && inst->operands[0].kind != LIR_Global) ||
           (inst->operands[1].kind != LIR_Address && inst->operands[1].kind != LIR_Global))
         continue;
       struct LIRInstruction *cp = add_inst(LIR_COPY, 2, &func->blocks[i], arena, j);
       cp->operands[cp->operands_len++] = func->blocks[i].instructions[j + 1].operands[0];
+      cp->operands[0].is_float = func->blocks[i].instructions[j + 1].operands[0].is_float;
       cp->operands[cp->operands_len++] = (struct LIROperand){
         .kind = LIR_Register,
-        .reg = arch->tmp_iregister,
+        .reg = cp->operands[0].is_float ? arch->tmp_fregister : arch->tmp_iregister,
         .size = cp->operands[0].size
       };
+      cp->operands[1].is_float = func->blocks[i].instructions[j + 1].operands[1].is_float;
       func->blocks[i].instructions[j + 1].operands[0] = cp->operands[1];
+      j++;
     }
   }
 

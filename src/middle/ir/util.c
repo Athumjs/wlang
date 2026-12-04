@@ -71,17 +71,15 @@ struct IRType resolveTypeIR(struct IRModule *module, struct Type *type, struct A
   return t;
 }
 
-struct IRDef *setCurrentDef(struct Hashmap *hmap, struct String *str, uint8_t isParam, void *ptr, struct IRBasicBlock *block, struct Arena *arena) {
+struct IRDef *setCurrentDef(struct Hashmap *hmap, struct String *str, uint8_t isParam, int64_t vl, struct IRType type, struct IRBasicBlock *block, struct Arena *arena) {
   struct String name = getName(str, block->index, arena);
   struct IRDef *def = arena_alloc(arena, sizeof(struct IRDef));
   *def = (struct IRDef){
     .isParam = isParam,
-    .block = block
+    .block = block,
+    .vl = vl,
+    .type = type
   };
-
-  if (isParam)
-    def->param = ptr;
-  else def->inst = ptr;
 
   hashmap_set(hmap, &name, def, arena);
   return def;
@@ -137,7 +135,7 @@ struct IRDef *readVariable(struct Hashmap *hmap, struct String *str, struct IRTy
     struct Phi phi = addPhi(1, block, arena);
     struct IRInstruction *inst = phi.inst;
     inst->type = type;
-    struct IRDef *new_def = setCurrentDef(hmap, str, 0, inst, block, arena);
+    struct IRDef *new_def = setCurrentDef(hmap, str, 0, inst->vl, inst->type, block, arena);
     if (block->imcomplete_phis_len == block->imcomplete_phis_cap) {
       size_t oldCap = block->imcomplete_phis_cap;
       block->imcomplete_phis_cap *= 2;
@@ -155,21 +153,21 @@ struct IRDef *readVariable(struct Hashmap *hmap, struct String *str, struct IRTy
 
   struct IRInstruction *inst = addPhi(block->prevs_len, block, arena).inst;
   inst->type = type;
-  struct IRDef *new_def = setCurrentDef(hmap, str, 0, inst, block, arena);
+  struct IRDef *new_def = setCurrentDef(hmap, str, 0, inst->vl, inst->type, block, arena);
 
   if (block->prevs_len == 1) {
     struct IRDef *def = readVariable(hmap, str, type, block->prevs[0], arena);
     if (def->isParam)
-      addOperandPhi(def->param->vl, def->param->type, block->prevs[0], inst);
-    else addOperandPhi(def->inst->vl, def->inst->type, block->prevs[0], inst);
+      addOperandPhi(def->vl, def->type, block->prevs[0], inst);
+    else addOperandPhi(def->vl, def->type, block->prevs[0], inst);
     return new_def;
   }
 
   for (int i = 0; i < block->prevs_len; i++) {
     struct IRDef *def = readVariable(hmap, str, type, block->prevs[i], arena);
     if (def->isParam)
-      addOperandPhi(def->param->vl, def->param->type, block->prevs[i], inst);
-    else addOperandPhi(def->inst->vl, def->inst->type, block->prevs[i], inst);
+      addOperandPhi(def->vl, def->type, block->prevs[i], inst);
+    else addOperandPhi(def->vl, def->type, block->prevs[i], inst);
   }
 
   return new_def;
@@ -184,8 +182,8 @@ void sealBlock(struct Hashmap *hmap, struct IRBasicBlock *block, struct Arena *a
     for (int j = 0; j < block->prevs_len; j++) {
       struct IRDef *def = readVariable(hmap, block->imcomplete_phis[i].name, block->imcomplete_phis[i].type, block->prevs[j], arena);
       if (def->isParam)
-        addOperandPhi(def->param->vl, def->param->type, block->prevs[j], phi);
-      else addOperandPhi(def->inst->vl, def->inst->type, block->prevs[j], phi);
+        addOperandPhi(def->vl, def->type, block->prevs[j], phi);
+      else addOperandPhi(def->vl, def->type, block->prevs[j], phi);
     }
   }
   block->imcomplete_phis_len = 0;

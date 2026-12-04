@@ -67,7 +67,7 @@ struct IRFunction *newFunc(struct String *name, size_t params_len, struct Param 
     struct Param *param = &(*params)[i];
     func.params[i].type = resolveTypeIR(module, param->type, arena);
     func.params[i].vl = func.reg++;
-    setCurrentDef(func.ssa, &param->name, 1, &func.params[i], func.blocks[iBlock], arena);
+    setCurrentDef(func.ssa, &param->name, 1, func.params[i].vl, func.params[i].type, func.blocks[iBlock], arena);
   }
 
   struct IRBasicBlock *block = func.blocks[iBlock];

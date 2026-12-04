@@ -46,7 +46,7 @@ void typeStruct(struct SymbolTable *table, struct Decl *decl) {
       errorLang(table->program->filename, decl->line, decl->column, "non-void function does not return a value");
 
     if (method->retType->kind == Type_Auto) {
-      struct Symbol *s = hashmap_get(decl->decl_struct.symbol->symbol_struct.items, &method->name);
+      struct Symbol *s = hashmap_get(method->private ? decl->decl_struct.symbol->symbol_struct.private : decl->decl_struct.symbol->symbol_struct.public, &method->name);
       s->type->type_function.retType = table->scope->retType;
       method->retType = table->scope->retType;
     }

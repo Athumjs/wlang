@@ -28,20 +28,22 @@ struct IRExpr irAssign(struct Expr *expr, struct MIRContext *ctx) {
       addOperandGlobal(global->name, global->type, inst);
 		} else {
       struct IRDef *def = readVariable(ctx->func->ssa, &expr->expr_binary.left->expr_identifier.name, resolveTypeIR(ctx->module, expr->expr_binary.left->expr_identifier.symbol->type, ctx->arena), ctx->block, ctx->arena);
+      struct IRInstruction *d_inst = getInst(ctx->func, def->vl);
 
-      if (!def->isParam && def->inst->opcode == OPCODE_ALLOCA) {
+      if (!def->isParam && d_inst->opcode == OPCODE_ALLOCA) {
         struct IRInstruction *inst = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
         inst->operands[inst->operands_len++] = expr_r.operand;
-        addOperandRef(2, def->inst->vl, def->inst->elem_type, inst);
+        addOperandRef(2, d_inst->vl, d_inst->elem_type, inst);
         return (struct IRExpr){0};
       }
 
 			if (expr->expr_binary.right->kind == Expr_Literal) {
 			  struct IRInstruction *inst = newInst(OPCODE_CONST, expr->type, 1, 1, ctx->block, ctx);
 			  inst->operands[inst->operands_len++] = expr_r.operand;
+        expr_r.operand.ref = inst->vl;
 			}
 			
-      setCurrentDef(ctx->func->ssa, &expr->expr_binary.left->expr_identifier.name, 0, &ctx->block->instructions[ctx->block->instructions_len - 1], ctx->block, ctx->arena);
+      setCurrentDef(ctx->func->ssa, &expr->expr_binary.left->expr_identifier.name, 0, expr_r.operand.ref, expr_r.operand.op_type, ctx->block, ctx->arena);
 		}
 
     return (struct IRExpr){0};
@@ -94,7 +96,7 @@ struct IRExpr irAssign(struct Expr *expr, struct MIRContext *ctx) {
   }
 
   else
-    setCurrentDef(ctx->func->ssa, &expr->expr_binary.left->expr_identifier.name, 0, &ctx->block->instructions[ctx->block->instructions_len - 1], ctx->block, ctx->arena);
+    setCurrentDef(ctx->func->ssa, &expr->expr_binary.left->expr_identifier.name, 0, expr_r.operand.ref, expr_r.operand.op_type, ctx->block, ctx->arena);
 
   return (struct IRExpr){0};
 }
@@ -222,7 +224,6 @@ struct IRExpr irCompare(struct Expr *expr, struct MIRContext *ctx) {
   inst->operands[inst->operands_len++] = expr_l.operand;
   inst->operands[inst->operands_len++] = expr_r.operand;
   return (struct IRExpr){
-    .inst = inst,
     .operand = (struct IROperand){
       .kind = Operand_Register,
       .ref = inst->vl
@@ -291,7 +292,6 @@ struct IRExpr irBinary(struct Expr *expr, struct MIRContext *ctx) {
   inst->operands[inst->operands_len++] = expr_r.operand;
 
   return (struct IRExpr){
-    .inst = inst,
     .operand = (struct IROperand){
       .kind = Operand_Register,
       .ref = inst->vl

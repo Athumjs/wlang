@@ -332,6 +332,12 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
           type = LITERAL_DOUBLE;
         }
 
+        if (base == 10 && tolower(code[index]) == 'e') {
+          buffer[i++] = code[index];
+          NEXT();
+          type = LITERAL_DOUBLE;
+        }
+
         if (!isNum(code[index], base))
           break;
         buffer[i++] = code[index];

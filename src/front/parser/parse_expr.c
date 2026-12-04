@@ -232,6 +232,7 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
   else if (PEEK() == TOKEN_THIS) {
     struct Expr *expr = newExpr(i, tokens, program, Expr_This);
     CONSUME(TOKEN_THIS);
+    if (PEEK() != TOKEN_DOT) return expr;
     CONSUME(TOKEN_DOT);
     expr->expr_this.str = CONSUME(IDENTIFIER).string;
     return expr;

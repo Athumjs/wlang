@@ -256,6 +256,72 @@ struct IRBasicBlock *irRet(struct Stmt *stmt, struct MIRContext *ctx) {
 
   struct IRExpr expr = irExpr(stmt->stmt_return, ctx);
   ctx->block = expr.block;
+
+  if (ctx->func->sret_vl != -1) {
+    struct IRType ret = resolveTypeIR(ctx->module, stmt->stmt_return->type, ctx->arena);
+    for (int i = 0; i < ret.struct_.types_len; i++) {
+      struct IRInstruction *gep = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
+      gep->elem_type = ret;
+      gep->operands[gep->operands_len++] = expr.operand;
+
+      gep->operands[gep->operands_len++] = (struct IROperand){
+        .kind = Operand_Constant,
+        .op_type.kind = IRTYPEK_OTHER,
+        .op_type.other = IRTYPE_i32,
+        .constant = (struct IRValue){
+          .kind = Value_Int,
+          .i = 0
+        }
+      };
+
+      gep->operands[gep->operands_len++] = (struct IROperand){
+        .kind = Operand_Constant,
+        .op_type.kind = IRTYPEK_OTHER,
+        .op_type.other = IRTYPE_i32,
+        .constant = (struct IRValue){
+          .kind = Value_Int,
+          .i = i
+        }
+      };
+
+      struct IRInstruction *load = newInst(OPCODE_LOAD, NULL, 1, 1, ctx->block, ctx);
+      load->type = ret.struct_.types[i];
+      addOperandRef(2, gep->vl, gep->type, load);
+
+      struct IRInstruction *gep2 = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
+      gep2->elem_type = ret;
+      addOperandRef(2, ctx->func->sret_vl, IRTYPE_PTR, gep2);
+
+      gep2->operands[gep2->operands_len++] = (struct IROperand){
+        .kind = Operand_Constant,
+        .op_type.kind = IRTYPEK_OTHER,
+        .op_type.other = IRTYPE_i32,
+        .constant = (struct IRValue){
+          .kind = Value_Int,
+          .i = 0
+        }
+      };
+
+      gep2->operands[gep2->operands_len++] = (struct IROperand){
+        .kind = Operand_Constant,
+        .op_type.kind = IRTYPEK_OTHER,
+        .op_type.other = IRTYPE_i32,
+        .constant = (struct IRValue){
+          .kind = Value_Int,
+          .i = i
+        }
+      };
+
+      struct IRInstruction *store = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+      addOperandRef(2, load->vl, load->type, store);
+      addOperandRef(2, gep2->vl, gep2->type, store);
+    }
+    struct IRInstruction *inst = newInst(OPCODE_RET, NULL, 0, 1, ctx->block, ctx);
+    addOperandRef(2, ctx->func->sret_vl, IRTYPE_PTR, inst);
+    ctx->block->term = 1;
+    return ctx->block;
+  }
+
   struct IRInstruction *inst = newInst(OPCODE_RET, NULL, 0, 1, ctx->block, ctx);
   inst->operands[inst->operands_len++] = expr.operand;
   ctx->block->term = 1;

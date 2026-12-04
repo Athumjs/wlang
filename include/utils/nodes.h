@@ -9,6 +9,7 @@ struct Field {
   int line;
   int column;
   int64_t index;
+  uint8_t private;
 
   union {
     struct Expr *expr;
@@ -26,6 +27,7 @@ struct Method {
   int line;
   int column;
   struct Scope *scope;
+  uint8_t private;
 };
 
 struct Var {
@@ -180,6 +182,7 @@ enum DeclKind {
   Decl_Import,
   Decl_Using,
   Decl_Public,
+  Decl_Private,
   Decl_Variable,
   Decl_Function,
   Decl_Enum,
@@ -258,6 +261,7 @@ struct Decl {
     } decl_struct;
 
     struct Decl *decl_public;
+    struct Decl *decl_private;
   };
 };
 

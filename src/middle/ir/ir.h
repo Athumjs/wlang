@@ -12,16 +12,12 @@ struct MIRContext {
 struct IRDef {
   uint8_t isParam;
   struct IRBasicBlock *block;
-
-  union {
-    struct IRInstruction *inst;
-    struct IRParameter *param;
-  };
+  int64_t vl;
+  struct IRType type;
 };
 
 struct IRExpr {
   struct IRBasicBlock *block;
-  struct IRInstruction *inst;
   struct IROperand operand;
 };
 
@@ -51,7 +47,7 @@ struct IRExpr irExpr(struct Expr *expr, struct MIRContext *ctx);
 
 // util.c
 struct IRType resolveTypeIR(struct IRModule *module, struct Type *type, struct Arena *arena);
-struct IRDef *setCurrentDef(struct Hashmap *hmap, struct String *str, uint8_t isParam, void *ptr, struct IRBasicBlock *block, struct Arena *arena);
+struct IRDef *setCurrentDef(struct Hashmap *hmap, struct String *str, uint8_t isParam, int64_t vl, struct IRType type, struct IRBasicBlock *block, struct Arena *arena);
 struct IRDef *readVariable(struct Hashmap *hmap, struct String *str, struct IRType type, struct IRBasicBlock *block, struct Arena *arena);
 void sealBlock(struct Hashmap *hmap, struct IRBasicBlock *block, struct Arena *arena);
 struct String getName(struct String *str, int block_index, struct Arena *arena);

@@ -68,6 +68,13 @@ struct Decl *declPublic(int *i, struct Tokens *tokens, struct Program *program) 
   return decl;
 }
 
+struct Decl *declPrivate(int *i, struct Tokens *tokens, struct Program *program) {
+  struct Decl *decl = newDecl(i, tokens, program, Decl_Private);
+  CONSUME(TOKEN_PRIVATE);
+  decl->decl_private = parseDecl(i, tokens, program);
+  return decl;
+}
+
 struct Decl *declVariable(int *i, struct Tokens *tokens, struct Program *program, uint8_t is_extern) {
   struct Decl *decl = newDecl(i, tokens, program, Decl_Variable);
   decl->decl_variable.is_extern = is_extern;
@@ -219,8 +226,8 @@ struct Decl *declEnum(int *i, struct Tokens *tokens, struct Program *program) {
   return decl;
 }
 
-void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program, struct Decl *decl) {
-	if (decl->decl_struct.methods_len == decl->decl_struct.fields_cap) {
+void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program, struct Decl *decl, uint8_t is_private) {
+	if (decl->decl_struct.methods_len == decl->decl_struct.methods_cap) {
 	  size_t oldCap = decl->decl_struct.methods_cap;
 	  decl->decl_struct.methods_cap *= 2;
 	  struct Method *temp = arena_alloc(program->arena, decl->decl_struct.methods_cap * sizeof(struct Method));
@@ -228,6 +235,7 @@ void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program
 	  decl->decl_struct.methods = temp;
 	}
 
+  if (PEEK() == TOKEN_PRIVATE) CONSUME(TOKEN_PRIVATE);
   CONSUME(TOKEN_SET);
 	
 	struct Method method = {
@@ -236,7 +244,8 @@ void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program
 	  .name = CONSUME(IDENTIFIER).string,
 	  .params_cap = 0,
 	  .params = NULL,
-	  .params_len = 0
+	  .params_len = 0,
+    .private = is_private
 	};
 	CONSUME(TOKEN_LPAREN);
 	
@@ -277,29 +286,37 @@ void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program
 
 	method.body = parseStmt(i, tokens, program);
 	decl->decl_struct.methods[decl->decl_struct.methods_len++] = method;
-  if (PEEK() != TOKEN_RBRACE) resolveStructMethods(i, tokens, program, decl);
+  if (PEEK() != TOKEN_RBRACE) resolveStructMethods(i, tokens, program, decl, PEEK() == TOKEN_PRIVATE);
 }
 
 void resolveStructProperties(int *i, struct Tokens *tokens, struct Program *program, struct Decl *decl) {
+  uint8_t is_private = 0;
+
+  if (PEEK() == TOKEN_PRIVATE) {
+    CONSUME(TOKEN_PRIVATE);
+    is_private = 1;
+  }
+
   if (PEEK() == TOKEN_SET) {
     decl->decl_struct.methods_cap = 2;
     decl->decl_struct.methods = arena_alloc(program->arena, decl->decl_struct.methods_cap * sizeof(struct Method));
-    return resolveStructMethods(i, tokens, program, decl);
+    return resolveStructMethods(i, tokens, program, decl, is_private);
   }
 
 	if (decl->decl_struct.fields_len == decl->decl_struct.fields_cap) {
 	  size_t oldCap = decl->decl_struct.fields_cap;
 	  decl->decl_struct.fields_cap *= 2;
 	  struct Field *temp = arena_alloc(program->arena, decl->decl_struct.fields_cap * sizeof(struct Field));
-	  memcpy(temp, decl->decl_struct.fields, oldCap * sizeof(struct Param));
+	  memcpy(temp, decl->decl_struct.fields, oldCap * sizeof(struct Field));
 	  decl->decl_struct.fields = temp;
-  }
+  } 
 	
 	struct Field field = {
 	  .line = tokens->token[*i].line,
 	  .column = tokens->token[*i].column,
 	  .name = CONSUME(IDENTIFIER).string,
-    .type = NULL
+    .type = NULL,
+    .private = is_private
 	};
 
   CONSUME(TOKEN_COLON);
@@ -331,6 +348,7 @@ struct Decl *parseDecl(int *i, struct Tokens *tokens, struct Program *program) {
   if (PEEK() == TOKEN_IMPORT) return declImport(i, tokens, program);
   else if (PEEK() == TOKEN_USING) return declUsing(i, tokens, program);
   else if (PEEK() == TOKEN_PUBLIC) return declPublic(i, tokens, program);
+  else if (PEEK() == TOKEN_PRIVATE) return declPrivate(i, tokens, program);
   else if (PEEK() == TOKEN_CONST || PEEK() == TOKEN_VAR) return declVariable(i, tokens, program, 0);
   else if (PEEK() == TOKEN_SET) return declFunction(i, tokens, program, 0);
   else if (PEEK() == TOKEN_ENUM) return declEnum(i, tokens, program);

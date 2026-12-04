@@ -50,7 +50,8 @@ struct Symbol {
     } symbol_enumvalue;
 
     struct {
-      struct Hashmap *items;
+      struct Hashmap *public;
+      struct Hashmap *private;
       struct IRType type;
     } symbol_struct;
   };

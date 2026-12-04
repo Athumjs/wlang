@@ -51,7 +51,7 @@ struct Type *typeExprStruct(struct SymbolTable *table, struct Expr *expr) {
 
   for (int i = 0; i < expr->expr_struct.fields_len; i++) {
     struct Field *f1 = &expr->expr_struct.fields[i];
-    struct Symbol *f2 = hashmap_get(type->symbol_struct.items, &f1->name);
+    struct Symbol *f2 = hashmap_get(type->symbol_struct.public, &f1->name);
 
     if (f2 == NULL) {
       errorLang(table->program->filename, f1->line, f1->column, "cannot find name '%.*s'",
@@ -224,7 +224,14 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
 }
 
 struct Type *typeExprThis(struct SymbolTable *table, struct Expr *expr) {
-  struct Symbol *member = hashmap_get(table->scope->currentStruct->symbol_struct.items, &expr->expr_this.str);
+  if (expr->expr_this.str.start == NULL) {
+    expr->type = expr->expr_this.symbol->type;
+    return expr->type;
+  }
+
+  struct Symbol *member = hashmap_get(table->scope->currentStruct->symbol_struct.public, &expr->expr_this.str);
+  if (member == NULL) member = hashmap_get(table->scope->currentStruct->symbol_struct.private, &expr->expr_this.str);
+
   expr->type = member->type;
   return member->type;
 }

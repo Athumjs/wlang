@@ -57,7 +57,7 @@ struct Symbol *resolveExprStruct(struct SymbolTable *table, struct Expr *expr) {
 
   for (int i = 0; i < expr->expr_struct.fields_len; i++) {
     struct Field *f1 = &expr->expr_struct.fields[i];
-    struct Symbol *f2 = hashmap_get(type->symbol_struct.items, &f1->name);
+    struct Symbol *f2 = hashmap_get(type->symbol_struct.public, &f1->name);
 
     if (f2 == NULL)
       errorLang(table->program->filename, f1->line, f1->column, "cannot find name '%.*s'",
@@ -104,7 +104,13 @@ struct Symbol *resolveExprThis(struct SymbolTable *table, struct Expr *expr) {
   if (table->scope->currentStruct == NULL)
     errorLang(table->program->filename, expr->line, expr->column, "'this' outside of struct method");
 
-  struct Symbol *member = hashmap_get(table->scope->currentStruct->symbol_struct.items, &expr->expr_this.str);
+  if (expr->expr_this.str.start == NULL) {
+    expr->expr_this.symbol = table->scope->currentStruct;
+    return table->scope->currentStruct;
+  }
+
+  struct Symbol *member = hashmap_get(table->scope->currentStruct->symbol_struct.public, &expr->expr_this.str);
+  if (member == NULL) member = hashmap_get(table->scope->currentStruct->symbol_struct.private, &expr->expr_this.str);
  
   if (member == NULL)
     errorLang(table->program->filename, expr->line, expr->column, "no member named '%.*s' in '%.*s'",

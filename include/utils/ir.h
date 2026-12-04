@@ -254,6 +254,7 @@ struct IRFunction {
   struct Hashmap *ssa;
   struct IRLoopContext *loop;
   uint8_t public;
+  int64_t sret_vl;
 };
 
 struct IRGlobal {
