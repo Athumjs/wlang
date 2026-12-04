@@ -267,8 +267,8 @@ void register_allocation(struct Live *live, struct LIRFunction *func, struct Arc
         continue;
       }
 
-      if ((inst->operands[0].kind != LIR_Address && inst->operands[0].kind != LIR_Global) ||
-          (inst->operands[1].kind != LIR_Address && inst->operands[1].kind != LIR_Global))
+      if ((inst->operands[0].kind != LIR_Address && inst->operands[0].kind != LIR_Global && inst->operands[0].kind != LIR_Float) ||
+          (inst->operands[1].kind != LIR_Address && inst->operands[1].kind != LIR_Global && inst->operands[1].kind != LIR_Float))
         continue;
       struct LIRInstruction *cp = add_inst(LIR_COPY, 2, &func->blocks[i], arena, j);
       cp->operands[cp->operands_len++] = func->blocks[i].instructions[j + 1].operands[0];

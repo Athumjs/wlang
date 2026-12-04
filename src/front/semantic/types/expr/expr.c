@@ -13,6 +13,7 @@ struct Type *typeExpr(struct SymbolTable *table, struct Expr *expr) {
   else if (expr->kind == Expr_Callback) return typeExprCallback(table, expr);
   else if (expr->kind == Expr_Struct) return typeExprStruct(table, expr);
   else if (expr->kind == Expr_Array) return typeExprArray(table, expr);
+  else if (expr->kind == Expr_Template) return typeExprTemplate(table, expr);
   else if (expr->kind == Expr_Literal) return typeExprLiteral(table, expr);
   else if (expr->kind == Expr_This) return typeExprThis(table, expr);
   else if (expr->kind == Expr_Identifier || expr->kind == Expr_Namespace) return typeExprIdentifier(table, expr);

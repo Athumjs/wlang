@@ -68,12 +68,45 @@ struct IRExpr irIndex(struct Expr *expr, struct MIRContext *ctx) {
   struct IRExpr expr_i = irExpr(expr->expr_index.index, ctx);
   ctx->block = expr_i.block;
   uint8_t is_ptr = expr->expr_index.base->type->kind == Type_Pointer;
+  uint8_t is_slice = expr->expr_index.base->type->kind == Type_Slice;
   struct IRInstruction *inst = newInst(OPCODE_GEP, NULL, 1, is_ptr ? 2 : 3, ctx->block, ctx);
 
   if (is_ptr) {
     inst->elem_type = resolveTypeIR(ctx->module, expr->type, ctx->arena);
     inst->operands[inst->operands_len++] = expr_b.operand;
     inst->operands[inst->operands_len++] = expr_i.operand;
+  } else if (is_slice) {
+    inst->elem_type = resolveTypeIR(ctx->module, expr->expr_index.base->type, ctx->arena);
+    inst->operands[inst->operands_len++] = expr_b.operand;
+
+    inst->operands[inst->operands_len++] = (struct IROperand){
+      .kind = Operand_Constant,
+      .op_type.kind = IRTYPEK_OTHER,
+      .op_type.other = IRTYPE_i32,
+      .constant = (struct IRValue){
+        .kind = Value_Int,
+        .i = 0
+      }
+    };
+
+    inst->operands[inst->operands_len++] = (struct IROperand){
+      .kind = Operand_Constant,
+      .op_type.kind = IRTYPEK_OTHER,
+      .op_type.other = IRTYPE_i32,
+      .constant = (struct IRValue){
+        .kind = Value_Int,
+        .i = 0
+      }
+    };
+
+    struct IRInstruction *load = newInst(OPCODE_LOAD, NULL, 1, 1, ctx->block, ctx);
+    addOperandRef(2, inst->vl, inst->type, load);
+
+    struct IRInstruction *gep = newInst(OPCODE_GEP, NULL, 1, 2, ctx->block, ctx);
+    gep->elem_type = resolveTypeIR(ctx->module, expr->type, ctx->arena);
+    addOperandRef(2, load->vl, load->type, gep);
+    gep->operands[gep->operands_len++] = expr_i.operand;
+    inst = gep;
   } else {
     inst->elem_type = resolveTypeIR(ctx->module, expr->expr_index.base->type, ctx->arena);
     inst->operands[inst->operands_len++] = expr_b.operand;
@@ -91,7 +124,7 @@ struct IRExpr irIndex(struct Expr *expr, struct MIRContext *ctx) {
     inst->operands[inst->operands_len++] = expr_i.operand;
   }
 
-  if (expr->type->kind == Type_Array || expr->type->kind == Type_Named) {
+  if (expr->type->kind == Type_Array || expr->type->kind == Type_Named || expr->type->kind == Type_Slice) {
     return (struct IRExpr){
       .operand = (struct IROperand){
         .kind = Operand_Register,

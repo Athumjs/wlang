@@ -151,6 +151,13 @@ public struct StringBuilder {
     else this.append("false");
   }
 
+  set append_schar(value: []char): void {
+    this.grow(value.len);
+    std::mem::memcpy(this.buffer + this.length, value.ptr, value.len);
+    this.length += value.len;
+    this.buffer[this.length] = '\0';
+  }
+
   set append(str: *char): void {
     var size = strlen(str);
     this.grow(size);

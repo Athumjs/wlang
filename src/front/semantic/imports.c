@@ -119,12 +119,12 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
   free(str);
 }
 
-void resolveImports(struct SymbolTable *table, struct Module *modules) {
+void resolveImports(struct SymbolTable *table) {
   for (int i = 0; i < table->program->length; i++) {
     struct Decl *decl = table->program->decls[i];
     if (decl->kind == Decl_Using) resolveUsing(table, decl);
     if (decl->kind != Decl_Import) continue;
-    resolveImport(table, modules, decl);
+    resolveImport(table, table->modules, decl);
   }
 }
 

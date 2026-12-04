@@ -39,6 +39,7 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
   table.scope->currentStruct = NULL;
   table.program = &program;
   table.loop = 0;
+  table.modules = modules;
 
   struct IRModule ir = {0};
   int len = strlen(path);
@@ -58,7 +59,7 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
 
   lexer(path, code, &tokens, arena);
   parser(&tokens, &program);
-  semantic(&table, modules, main_file);
+  semantic(&table, main_file);
   loweringAST(&program, &ir, modules->args->show_mir);
   char *obj_name = backs(&ir, &program, modules->folder_name, modules->args->only_asm, modules->args->show_lir, main_file);
 

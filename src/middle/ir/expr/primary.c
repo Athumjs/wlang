@@ -259,6 +259,158 @@ struct IRExpr irLiteral(struct Expr *expr, struct MIRContext *ctx) {
   };
 }
 
+void generate_template_call(struct Hashmap *hmap, int64_t reg, const char *name, struct IROperand *args, struct MIRContext *ctx) {
+  struct String target = { .start = name, .length = strlen(name) };
+  struct Symbol *symbol = hashmap_get(hmap, &target);
+  struct IROperand operand = (struct IROperand){
+    .kind = Operand_Call,
+    .op_type = { .kind = IRTYPEK_OTHER, .other = IRTYPE_void },
+    .call = (struct IRCall){
+      .operand = arena_alloc(ctx->arena, sizeof(struct IROperand)),
+      .args = arena_alloc(ctx->arena, (symbol->symbol_function.params_len + 1) * sizeof(struct IROperand)),
+      .args_len = symbol->symbol_function.params_len + 1,
+      .is_extern = 0
+    }
+  };
+  *operand.call.operand = (struct IROperand){
+    .kind = Operand_String,
+    .op_type = resolveTypeIR(ctx->module, symbol->type, ctx->arena),
+    .string = &symbol->name
+  };
+  operand.call.args[0] = (struct IROperand){
+    .kind = Operand_Register,
+    .op_type = IRTYPE_PTR,
+    .ref = reg
+  };
+  for (int i = 1; i <= symbol->symbol_function.params_len; i++)
+    operand.call.args[i] = args[i - 1];
+  struct IRInstruction *inst = newInst(OPCODE_CALL, NULL, 0, 1, ctx->block, ctx);
+  inst->type = operand.op_type;
+  inst->operands[inst->operands_len++] = operand;
+}
+
+struct IRExpr irTemplate(struct Expr *expr, struct MIRContext *ctx) {
+  struct IRInstruction *inst = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
+  inst->elem_type = resolveTypeIR(ctx->module, expr->expr_template.symbol->type, ctx->arena);
+  struct String target = { .start = "new", .length = 3 };
+  struct Symbol *symbol = hashmap_get(expr->expr_template.symbol->symbol_struct.public, &target);
+  struct IROperand operand = (struct IROperand){
+    .kind = Operand_Call,
+    .op_type = resolveTypeIR(ctx->module, expr->expr_template.symbol->type, ctx->arena),
+    .call = (struct IRCall){
+      .operand = arena_alloc(ctx->arena, sizeof(struct IROperand)),
+      .args = arena_alloc(ctx->arena, sizeof(struct IROperand)),
+      .args_len = 1,
+      .is_extern = 0
+    }
+  };
+  *operand.call.operand = (struct IROperand){
+    .kind = Operand_String,
+    .op_type = resolveTypeIR(ctx->module, symbol->type, ctx->arena),
+    .string = &symbol->name
+  };
+  operand.call.args[0] = (struct IROperand){
+    .kind = Operand_Register,
+    .op_type = IRTYPE_PTR,
+    .ref = inst->vl
+  };
+  struct IRInstruction *call = newInst(OPCODE_CALL, expr->expr_template.symbol->type, 1, 1, ctx->block, ctx);
+  call->operands[call->operands_len++] = operand;
+  for (int i = 0; i < expr->expr_template.parts_len; i++) {
+    struct Expr *part = expr->expr_template.parts[i];
+    struct IRExpr part_e = irExpr(part, ctx);
+    ctx->block = part_e.block;
+    if (cmpTP(part->type, Primitive_Char)) {
+      struct IROperand *args = arena_alloc(ctx->arena, sizeof(struct IROperand));
+      *args = part_e.operand;
+      generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_char", args, ctx);
+    }
+
+    else if (cmpTP(part->type, Primitive_Boolean)) {
+      struct IROperand *args = arena_alloc(ctx->arena, sizeof(struct IROperand));
+      *args = part_e.operand;
+      generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_bool", args, ctx);
+    }
+
+    else if (isSignedInteger(part->type)) {
+      struct IROperand *args = arena_alloc(ctx->arena, sizeof(struct IROperand));
+      *args = part_e.operand;
+      generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_int", args, ctx);
+    }
+
+    else if (isUnsignedInteger(part->type)) {
+      struct IROperand *args = arena_alloc(ctx->arena, sizeof(struct IROperand));
+      *args = part_e.operand;
+      generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_uint", args, ctx);
+    }
+
+    else if (isFloating(part->type)) {
+      struct IROperand *args = arena_alloc(ctx->arena, 2 * sizeof(struct IROperand));
+      args[0] = part_e.operand;
+      args[1] = (struct IROperand){
+        .kind = Operand_Constant,
+        .op_type = (struct IRType){ .kind = IRTYPEK_OTHER, .other = IRTYPE_i32 },
+        .constant = (struct IRValue){
+          .kind = Value_Int,
+          .i = expr->expr_template.precision
+        }
+      };
+      generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_float", args, ctx);
+    }
+
+    else if (part->type->kind == Type_Array && part->type->type_array.is_string) {
+      struct IROperand *args = arena_alloc(ctx->arena, sizeof(struct IROperand));
+      *args = part_e.operand;
+      buildSlice(args, part->type, ctx);
+      generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_schar", args, ctx);
+    }
+
+    else if (part->type->kind == Type_Slice && cmpTP(part->type->type_slice, Primitive_Char)) {
+      struct IROperand *args = arena_alloc(ctx->arena, sizeof(struct IROperand));
+      *args = part_e.operand;
+      generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_schar", args, ctx);
+    }
+  }
+  struct IRInstruction *slice = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
+  slice->elem_type = resolveTypeIR(ctx->module, expr->type, ctx->arena);
+  target = (struct String){ .start = "as_slice", .length = 8 };
+  symbol = hashmap_get(expr->expr_template.symbol->symbol_struct.public, &target);
+  operand = (struct IROperand){
+    .kind = Operand_Call,
+    .op_type = resolveTypeIR(ctx->module, expr->type, ctx->arena),
+    .call = (struct IRCall){
+      .operand = arena_alloc(ctx->arena, sizeof(struct IROperand)),
+      .args = arena_alloc(ctx->arena, 2 * sizeof(struct IROperand)),
+      .args_len = 2,
+      .is_extern = 0
+    }
+  };
+  *operand.call.operand = (struct IROperand){
+    .kind = Operand_String,
+    .op_type = resolveTypeIR(ctx->module, symbol->type, ctx->arena),
+    .string = &symbol->name
+  };
+  operand.call.args[0] = (struct IROperand){
+    .kind = Operand_Register,
+    .op_type = IRTYPE_PTR,
+    .ref = inst->vl
+  };
+  operand.call.args[1] = (struct IROperand){
+    .kind = Operand_Register,
+    .op_type = IRTYPE_PTR,
+    .ref = slice->vl
+  };
+  struct IRInstruction *scall = newInst(OPCODE_CALL, expr->type, 1, 1, ctx->block, ctx);
+  scall->operands[scall->operands_len++] = operand;
+  return (struct IRExpr){
+    .operand = (struct IROperand){
+      .kind = Operand_Register,
+      .op_type = IRTYPE_PTR,
+      .ref = slice->vl
+    }
+  };
+}
+
 struct IRExpr irSizeof(struct Expr *expr, struct MIRContext *ctx) {
   struct IRType type = resolveTypeIR(ctx->module, expr->expr_sizeof, ctx->arena);
   return (struct IRExpr){

@@ -22,5 +22,6 @@ struct IRExpr irStructExpr(struct Expr *expr, struct MIRContext *ctx);
 struct IRExpr irArray(struct Expr *expr, struct MIRContext *ctx);
 struct IRExpr irId(struct Expr *expr, struct MIRContext *ctx);
 struct IRExpr irThis(struct Expr *expr, struct MIRContext *ctx);
+struct IRExpr irTemplate(struct Expr *expr, struct MIRContext *ctx);
 struct IRExpr irLiteral(struct Expr *expr, struct MIRContext *ctx);
 struct IRExpr irSizeof(struct Expr *expr, struct MIRContext *ctx);

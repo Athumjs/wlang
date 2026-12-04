@@ -29,6 +29,7 @@ struct Symbol *resolveExprCallback(struct SymbolTable *table, struct Expr *expr)
 struct Symbol *resolveExprStruct(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprArray(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprThis(struct SymbolTable *table, struct Expr *expr);
+struct Symbol *resolveExprTemplate(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprIdentifier(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprNamespace(struct SymbolTable *table, struct Expr *expr);
 
@@ -37,7 +38,7 @@ void resolveSymbols(struct SymbolTable *table);
 void resolveDecl(struct SymbolTable *table, struct Decl *decl);
 
 // imports.c
-void resolveImports(struct SymbolTable *table, struct Module *modules);
+void resolveImports(struct SymbolTable *table);
 void resolveUsing(struct SymbolTable *table, struct Decl *decl);
 
 // stmt.c
@@ -75,6 +76,7 @@ struct Type *typeExprCallback(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprStruct(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr);
+struct Type *typeExprTemplate(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprThis(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprIdentifier(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprSizeof(struct SymbolTable *table, struct Expr *expr);

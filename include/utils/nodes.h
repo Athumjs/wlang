@@ -81,6 +81,7 @@ enum ExprKind {
   Expr_Callback,
   Expr_Struct,
   Expr_Array,
+  Expr_Template,
   Expr_Literal,
   Expr_This,
   Expr_Identifier,
@@ -151,6 +152,14 @@ struct Expr {
       size_t exprs_len;
       size_t exprs_cap;
     } expr_array;
+
+    struct {
+      struct Expr **parts;
+      size_t parts_len;
+      size_t parts_cap;
+      struct Symbol *symbol;
+      int precision;
+    } expr_template;
 
     struct {
       enum TokenType kind;

@@ -223,6 +223,18 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
   }
 }
 
+struct Type *typeExprTemplate(struct SymbolTable *table, struct Expr *expr) {
+  for (int i = 0; i < expr->expr_template.parts_len; i++)
+    typeExpr(table, expr->expr_template.parts[i]);
+
+  struct Type *type = arena_alloc(table->program->arena, sizeof(struct Type));
+  type->kind = Type_Slice;
+  type->type_slice = typePrimitive(table, Primitive_Char);
+
+  expr->type = type;
+  return expr->type;
+}
+
 struct Type *typeExprThis(struct SymbolTable *table, struct Expr *expr) {
   if (expr->expr_this.str.start == NULL) {
     expr->type = expr->expr_this.symbol->type;

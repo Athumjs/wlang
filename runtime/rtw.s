@@ -1,9 +1,20 @@
 // runtime wlang
+.section .bss
+.globl __wlang_argc
+.globl __wlang_argv
+
+__wlang_argc: .quad 0
+__wlang_argv: .quad 0
+
 .section .text
 .globl _start
 .globl syscall_
 
 _start:
+  mov (%rsp), %rax
+  mov %rax, __wlang_argc(%rip)
+  leaq 8(%rsp), %rax
+  mov %rax, __wlang_argv(%rip)
   call main
   movl %eax, %edi
   movl $60, %eax

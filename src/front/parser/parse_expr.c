@@ -220,6 +220,43 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
     return expr;
   }
 
+  else if (PEEK() == TEMPLATE_START) {
+    CONSUME(TEMPLATE_START);
+    struct Expr *expr = newExpr(i, tokens, program, Expr_Template);
+    expr->expr_template.parts = arena_alloc(program->arena, 2 * sizeof(struct Expr *));
+    expr->expr_template.parts_cap = 2;
+    expr->expr_template.parts_len = 1;
+    expr->expr_template.parts[0] = parseExpr(i, tokens, program);
+
+    int precision = 6;
+    if (PEEK() == TOKEN_COLON) {
+      CONSUME(TOKEN_COLON);
+      CONSUME(TOKEN_DOT);
+      precision = CONSUME(LITERAL_INTEGER).numInt;
+    }
+
+    while (PEEK() != TEMPLATE_END) {
+      if (expr->expr_template.parts_len == expr->expr_template.parts_cap) {
+        size_t oldCap = expr->expr_template.parts_cap;
+        expr->expr_template.parts_cap *= 2;
+        struct Expr **temp = arena_alloc(program->arena, expr->expr_template.parts_cap * sizeof(struct Expr *));
+        memcpy(temp, expr->expr_template.parts, oldCap * sizeof(struct Expr *));
+        expr->expr_template.parts = temp;
+      }
+
+      expr->expr_template.parts[expr->expr_template.parts_len++] = parseExpr(i, tokens, program);
+      if (PEEK() == TOKEN_COLON) {
+        CONSUME(TOKEN_COLON);
+        CONSUME(TOKEN_DOT);
+        precision = CONSUME(LITERAL_INTEGER).numInt;
+      }
+    }
+
+    CONSUME(TEMPLATE_END);
+    expr->expr_template.precision = precision;
+    return expr;
+  }
+
   else if (PEEK() == LITERAL_INTEGER || PEEK() == LITERAL_LONG || PEEK() == LITERAL_UINTEGER || PEEK() == LITERAL_ULONG ||
       PEEK() == LITERAL_FLOAT || PEEK() == LITERAL_DOUBLE || PEEK() == LITERAL_CHAR || PEEK() == LITERAL_STRING ||
       PEEK() == LITERAL_BOOLEAN) {

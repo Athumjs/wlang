@@ -2,7 +2,7 @@
 #include "semantic.h"
 #include <utils/error.h>
 
-void semantic(struct SymbolTable *table, struct Module *modules, uint8_t main_file) {
+void semantic(struct SymbolTable *table, uint8_t main_file) {
   resolveSymbols(table);
 
   if (main_file) {
@@ -24,7 +24,7 @@ void semantic(struct SymbolTable *table, struct Module *modules, uint8_t main_fi
       errorLang(table->program->filename, symbol->line, symbol->column, "invalid type of reference 'main'");
   }
 
-  resolveImports(table, modules);
+  resolveImports(table);
   resolveScopes(table);
   resolveTypes(table);
   resolveTypes(table);

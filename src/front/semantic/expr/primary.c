@@ -1,5 +1,8 @@
 #include "../semantic.h"
+#include <linux/limits.h>
+#include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include <utils/hashmap.h>
 #include <utils/error.h>
 
@@ -118,6 +121,65 @@ struct Symbol *resolveExprThis(struct SymbolTable *table, struct Expr *expr) {
 
   expr->expr_this.symbol = table->scope->currentStruct;
   return member;
+}
+
+static void get_std_path(char exe_path[PATH_MAX]) {
+  ssize_t l = readlink("/proc/self/exe", exe_path, PATH_MAX - 1);
+  if (l != -1) {
+    exe_path[l] = '\0';
+    char *last_slash = strrchr(exe_path, '/');
+    if (last_slash != NULL)
+      *(last_slash + 1) = '\0';
+  }
+}
+
+struct Symbol *resolveExprTemplate(struct SymbolTable *table, struct Expr *expr) {
+  struct String std_n = (struct String){
+    .start = "std",
+    .length = 3
+  };
+  struct String string_n = (struct String){
+    .start = "string",
+    .length = 6
+  };
+  struct String name = (struct String){
+    .start = "StringBuilder",
+    .length = 13
+  };
+  struct Symbol *std = findSymbol(table->scope, &std_n);
+  struct Symbol *string = NULL;
+
+  if (std != NULL)
+    string = hashmap_get(std->symbol_namespace.items, &string_n);
+
+  struct Symbol *symbol = NULL;
+
+  if (string != NULL)
+    symbol = hashmap_get(string->symbol_namespace.items, &name);
+
+  if (symbol == NULL) {
+    char exec_path[PATH_MAX];
+    get_std_path(exec_path);
+    char *path = arena_alloc(table->program->arena, strlen(exec_path) + strlen("std/string.w") + 1);
+    strcpy(path, exec_path);
+    strcat(path, "std/string.w");
+    struct String target = { .start = "std/string", .length = 10 };
+    struct Module *module = hashmap_get(table->modules->exports, &target);
+
+    if (module == NULL) {
+      module = arena_alloc(table->program->arena, sizeof(struct Module));
+      module->exports = table->exports;
+      hashmap_set(table->modules->exports, &target, module, table->program->arena);
+      module->exports = load_module(table->modules, table->program->arena, path, 0);
+    }
+
+    symbol = hashmap_get(module->exports, &name);
+    expr->expr_template.symbol = symbol;
+  }
+
+  for (int i = 0; i < expr->expr_template.parts_len; i++)
+    resolveExpr(table, expr->expr_template.parts[i]);
+  return NULL;
 }
 
 struct Symbol *resolveExprIdentifier(struct SymbolTable *table, struct Expr *expr) {

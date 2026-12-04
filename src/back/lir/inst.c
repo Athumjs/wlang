@@ -417,8 +417,23 @@ void lir_gep(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct 
     lir_addOperandReg(1, irinst->vl, &irinst->type, 0, inst, ctx);
   } else {
     int64_t scale = irinst->elem_type.kind == IRTYPEK_ARRAY ? sizeOf(irinst->elem_type.array.type) : sizeOf(&irinst->elem_type);
+    int64_t vl = -1;
+
+    if (scale != 1 && scale != 2 && scale != 4 && scale != 8) {
+      struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, block, ctx->arena);
+      lir_operand(inst, &irinst->operands[irinst->operands_len - 1], ctx);
+      lir_addOperandReg(1, -1, &irinst->type, 0, inst, ctx);
+      struct LIRInstruction *mul = lir_newInst(LIR_MUL, 2, block, ctx->arena);
+      lir_addOperandConst(scale, &irinst->type, mul);
+      lir_addOperandReg(1, inst->operands[1].reg, &irinst->type, 0, mul, ctx);
+      vl = inst->operands[1].reg;
+    }
+
     struct LIRInstruction *inst = lir_newInst(LIR_LOAD, 2, block, ctx->arena);
-    lir_addOperandAddress(3, irinst->operands[0].ref, 1, irinst->operands[irinst->operands_len - 1].ref, 1, 0, scale, &irinst->type, inst, ctx);
+    if (vl != -1)
+      lir_addOperandAddress(3, irinst->operands[0].ref, 1, vl, 1, 0, 1, &irinst->type, inst, ctx);
+    else
+      lir_addOperandAddress(3, irinst->operands[0].ref, 1, irinst->operands[irinst->operands_len - 1].ref, 1, 0, scale, &irinst->type, inst, ctx);
     lir_addOperandReg(1, irinst->vl, &irinst->type, 0, inst, ctx);
   }
 }

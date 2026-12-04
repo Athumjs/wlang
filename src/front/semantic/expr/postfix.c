@@ -54,15 +54,15 @@ struct Symbol *resolveExprMember(struct SymbolTable *table, struct Expr *expr) {
   return member;
 }
 
-static inline uint8_t isArray_or_Pointer(struct Type *type) {
+static inline uint8_t isArray_Slice_or_Pointer(struct Type *type) {
   return type->kind == Type_Array || type->kind == Type_Pointer || type->kind == Type_Slice;
 }
 
 struct Symbol *resolveExprIndex(struct SymbolTable *table, struct Expr *expr) {
   struct Symbol *base = resolveExpr(table, expr->expr_index.base);
 
-  if (base->type->kind != Type_Auto && !isArray_or_Pointer(base->type)) {
-    errorLang(table->program->filename, expr->line, expr->column, "subscripted value is not an array or pointer");
+  if (base->type->kind != Type_Auto && !isArray_Slice_or_Pointer(base->type)) {
+    errorLang(table->program->filename, expr->line, expr->column, "subscripted value is not an array, slice or pointer");
   }
 
   resolveExpr(table, expr->expr_index.index);
