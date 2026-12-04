@@ -165,16 +165,20 @@ struct IRExpr irCall(struct Expr *expr, struct MIRContext *ctx) {
       .string = &expr->expr_call.callee->expr_member.member->expr_identifier.symbol->name
     };
 
-    uint8_t has_sret = operand.op_type.kind == IRTYPEK_STRUCT && expr->expr_call.callee->expr_member.obj->expr_identifier.symbol->kind != Symbol_Struct;
+    struct Expr *obj = expr->expr_call.callee->expr_member.obj;
+    struct Symbol *symbol = (obj->kind == Expr_Namespace) ? obj->expr_namespace.symbol : obj->expr_identifier.symbol;
+    uint8_t has_sret = operand.op_type.kind == IRTYPEK_STRUCT && symbol->kind != Symbol_Struct;
     operand.call.args = arena_alloc(ctx->arena, (expr->expr_call.args_len + 1 + (has_sret ? 1 : 0)) * sizeof(struct IROperand));
     operand.call.args_len++;
 
     struct IRInstruction *inst = NULL;
 
-    if (expr->expr_call.callee->expr_member.obj->expr_identifier.symbol->kind == Symbol_Struct) {
+    if (symbol->kind == Symbol_Struct) {
       inst = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
-      inst->elem_type = resolveTypeIR(ctx->module, expr->expr_call.callee->expr_member.obj->expr_identifier.symbol->type, ctx->arena);
+      inst->elem_type = resolveTypeIR(ctx->module, symbol->type, ctx->arena);
       ret = inst;
+    } else if (symbol->needAlloca) {
+      inst = getInst(ctx->func, symbol->index);
     } else {
       struct IRDef *def = readVariable(ctx->func->ssa, &expr->expr_call.callee->expr_member.obj->expr_identifier.name, resolveTypeIR(ctx->module, expr->expr_call.callee->expr_member.obj->expr_identifier.symbol->type, ctx->arena), ctx->block, ctx->arena);
       inst = getInst(ctx->func, def->vl);

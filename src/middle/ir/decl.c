@@ -11,7 +11,7 @@ void irVarLocal(struct Decl *decl, struct MIRContext *ctx) {
       if (var->symbol->needAlloca) {
         struct IRInstruction *e_inst = getInst(ctx->func, expr_v.operand.ref);
         if (e_inst->opcode == OPCODE_ALLOCA) {
-          setCurrentDef(ctx->func->ssa, &var->name, 0, expr_v.operand.ref, expr_v.operand.op_type, ctx->block, ctx->arena);
+          var->symbol->index = expr_v.operand.ref;
           continue;
         }
 
@@ -26,7 +26,7 @@ void irVarLocal(struct Decl *decl, struct MIRContext *ctx) {
         struct IRInstruction *store = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
         store->operands[store->operands_len++] = expr_v.operand;
         addOperandRef(2, inst->vl, inst->elem_type, store);
-        setCurrentDef(ctx->func->ssa, &var->name, 0, inst->vl, inst->type, ctx->block, ctx->arena);
+        var->symbol->index = inst->vl;
         continue;
       }
       
@@ -50,7 +50,9 @@ void irVarLocal(struct Decl *decl, struct MIRContext *ctx) {
 
     struct IRInstruction *inst = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
     inst->elem_type = resolveTypeIR(ctx->module, var->symbol->type, ctx->arena);
-    setCurrentDef(ctx->func->ssa, &var->name, 0, inst->vl, inst->type, ctx->block, ctx->arena);
+    if (var->symbol->needAlloca)
+      var->symbol->index = inst->vl;
+    else setCurrentDef(ctx->func->ssa, &var->name, 0, inst->vl, inst->type, ctx->block, ctx->arena);
   }
 }
 

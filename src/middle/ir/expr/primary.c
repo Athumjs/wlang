@@ -133,19 +133,28 @@ struct IRExpr irId(struct Expr *expr, struct MIRContext *ctx) {
     addOperandGlobal(&symbol->name, inst->type, inst);
     vl = inst->vl;
   } else {
-    struct IRDef *def = readVariable(ctx->func->ssa, &symbol->name, resolveTypeIR(ctx->module, symbol->type, ctx->arena), ctx->block, ctx->arena);
-
-    if (def->isParam) {
-      vl = def->vl;
-    } else {
-      struct IRInstruction *d_inst = getInst(ctx->func, def->vl);
+    if (symbol->needAlloca) {
+      struct IRInstruction *d_inst = getInst(ctx->func, symbol->index);
       if (d_inst->opcode == OPCODE_ALLOCA && d_inst->elem_type.kind != IRTYPEK_STRUCT && d_inst->elem_type.kind != IRTYPEK_ARRAY) {
         struct IRInstruction *inst = newInst(OPCODE_LOAD, NULL, 1, 1, ctx->block, ctx);
         addOperandRef(2, d_inst->vl, d_inst->elem_type, inst);
         inst->type = d_inst->elem_type;
         vl = inst->vl;
-      } else vl = d_inst->vl;
-    }
+      } else vl = symbol->index;
+    } else {
+      struct IRDef *def = readVariable(ctx->func->ssa, &symbol->name, resolveTypeIR(ctx->module, symbol->type, ctx->arena), ctx->block, ctx->arena);
+      if (def->isParam) {
+        vl = def->vl;
+      } else {
+        struct IRInstruction *d_inst = getInst(ctx->func, def->vl);
+        if (d_inst->opcode == OPCODE_ALLOCA && d_inst->elem_type.kind != IRTYPEK_STRUCT && d_inst->elem_type.kind != IRTYPEK_ARRAY) {
+          struct IRInstruction *inst = newInst(OPCODE_LOAD, NULL, 1, 1, ctx->block, ctx);
+          addOperandRef(2, d_inst->vl, d_inst->elem_type, inst);
+          inst->type = d_inst->elem_type;
+          vl = inst->vl;
+        } else vl = d_inst->vl;
+      }
+    } 
   };
 
   return (struct IRExpr){

@@ -1,10 +1,14 @@
 import std.io;
-import std.env;
 using std.io;
-using std.env;
 
 set main() {
-  var _args = args();
-  printl($"argument: {_args[1]}");
+  var name = readline();
+  printl($"your name is {name}");
+  var buf: char[64];
+  var slice: []char;
+  slice.ptr = buf;
+  slice.len = 64;
+  read(slice);
+  print($"your type: {slice}");
   return 0;
 }

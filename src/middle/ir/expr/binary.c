@@ -26,7 +26,13 @@ struct IRExpr irAssign(struct Expr *expr, struct MIRContext *ctx) {
 		  inst->operands[inst->operands_len++] = expr_r.operand;
       struct IRGlobal *global = &ctx->module->globals[expr->expr_binary.left->expr_identifier.symbol->index];
       addOperandGlobal(global->name, global->type, inst);
-		} else {
+		} else if (expr->expr_binary.left->expr_identifier.symbol->needAlloca) {
+      struct IRInstruction *d_inst = getInst(ctx->func, expr->expr_binary.left->expr_identifier.symbol->index);
+      struct IRInstruction *inst = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+      inst->operands[inst->operands_len++] = expr_r.operand;
+      addOperandRef(2, d_inst->vl, d_inst->elem_type, inst);
+      return (struct IRExpr){0};
+    } else {
       struct IRDef *def = readVariable(ctx->func->ssa, &expr->expr_binary.left->expr_identifier.name, resolveTypeIR(ctx->module, expr->expr_binary.left->expr_identifier.symbol->type, ctx->arena), ctx->block, ctx->arena);
       struct IRInstruction *d_inst = getInst(ctx->func, def->vl);
 
@@ -93,6 +99,12 @@ struct IRExpr irAssign(struct Expr *expr, struct MIRContext *ctx) {
 		expr_l.operand.kind = Operand_Global;
 		inst->operands[inst->operands_len++] = expr_l.operand;
 		expr_l.operand.kind = Operand_Register;
+  }
+
+  else if (expr->expr_binary.left->expr_identifier.symbol->needAlloca) {
+		struct IRInstruction *inst = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+		inst->operands[inst->operands_len++] = expr_r.operand;
+		inst->operands[inst->operands_len++] = expr_l.operand;
   }
 
   else

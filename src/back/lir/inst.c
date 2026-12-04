@@ -239,6 +239,16 @@ void lir_cmp(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct 
 }
 
 void lir_br(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct LIRContext *ctx) {
+  if (irinst->operands[0].kind == Operand_Constant) {
+    uint8_t is_true = irinst->operands[0].constant.i != 0;
+    block->sucs = arena_alloc(ctx->arena, sizeof(int64_t));
+    block->sucs_len = 1;
+    block->sucs[0] = is_true ? irinst->operands[1].ref : irinst->operands[2].ref;
+    struct LIRInstruction *jmp = lir_newInst(LIR_JMP, 1, block, ctx->arena);
+    lir_operand(jmp, is_true ? &irinst->operands[1] : &irinst->operands[2], ctx);
+    return;
+  }
+
   struct IRInstruction *ircond = getInst(ctx->func, irinst->operands[0].ref);
   enum LIRCmp cond = LIRCMP_Eq;
   block->sucs = arena_alloc(ctx->arena, 2 * sizeof(int64_t));
