@@ -2,7 +2,7 @@ extern set syscall_(num: long, ...);
 
 import std.alloc;
 
-public set readfile(path: *char): []char {
+public set readf(path: *char): []char {
   var res: []char;
   res.ptr = std::alloc::null;
   res.len = 0;
@@ -24,24 +24,20 @@ public set readfile(path: *char): []char {
   return res;
 }
 
-public set writefile(path: *char, content: []char): bool {
-  var fd: long = syscall_(2, path, 577, 420);
-  if (fd < 0) return false;
-  var len: ulong = 0;
-  while (len < content.len) {
-    var n: long = syscall_(1, fd, content.ptr + len, content.len - len);
-    if (n <= 0) {
-      syscall_(3, fd);
-      return false;
-    }
-    len += n as ulong;
-  }
-  syscall_(3, fd);
-  return true;
-}
+public set writef(path: *char, content: []char): bool
+  return write_flags(path, content, 577);
 
-public set appendfile(path: *char, content: []char): bool {
-  var fd: long = syscall_(2, path, 1089, 420);
+public set appendf(path: *char, content: []char): bool
+  return write_flags(path, content, 1089);
+
+public set exists(path: *char): bool
+  return syscall_(21, path, 0) == 0;
+
+public set remove(path: *char): bool
+  return syscall_(87, path) == 0;
+
+set write_flags(path: *char, content: []char, flags: long): bool {
+  var fd: long = syscall_(2, path, flags, 420);
   if (fd < 0) return false;
   var len: ulong = 0;
   while (len < content.len) {

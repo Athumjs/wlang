@@ -4,9 +4,9 @@ using std.io;
 using std.fs;
 
 set main() {
-  writefile("a.txt", "Hello World!");
-  printl(readfile("a.txt"));
-  appendfile("a.txt", "\nSecond Line\n");
-  print(readfile("a.txt"));
+  if (exists("a.txt"))
+    printl("existe");
+  else printl("n existe");
+  remove("a.txt");
   return 0;
 }

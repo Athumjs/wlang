@@ -32,6 +32,9 @@ char *get_runtime_path(uint8_t use_libc) {
   if (l != -1) {
     exe_path[l] = '\0';
     char *dir = dirname(exe_path);
+    snprintf(path, 2048, "%s/rtw.o", dir);
+    if (access(path, F_OK) == 0)
+      return path;
     snprintf(path, 2048, "%s/../lib/wlang/rtw.o", dir);
     if (access(path, F_OK) == 0)
       return path;

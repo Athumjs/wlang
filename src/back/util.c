@@ -3,15 +3,15 @@
 #include <string.h>
 
 FILE *create_as(const char *folder_name, const char *filename, char **name, int *name_len) {
-  char *lastslash = strrchr(filename, '/');
-  lastslash++;
+  const char *lastslash = strrchr(filename, '/');
+  lastslash = (lastslash != NULL) ? lastslash + 1 : filename;
   char *lastdot = strrchr(filename, '.');
   *name_len = lastdot - lastslash;
   int len = strlen(folder_name) + *name_len + 4;
   char *path = malloc(len);
   snprintf(path, len, "%s/%.*s.s", folder_name, *name_len, lastslash);
   FILE *file = fopen(path, "w");
-  *name = lastslash;
+  *name = (char *)lastslash;
   free(path);
   return file;
 }
