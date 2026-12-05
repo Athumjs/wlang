@@ -1,16 +1,10 @@
 import std.io;
-import std.fs;
+import std.type;
 using std.io;
-using std.fs;
+using std.type;
 
 set main() {
-  var x = mkdir("text");
-  if (x)
-    printl("success!");
-  else printl("failed.");
-  x = rmdir("test");
-  if (x)
-    printl("success!");
-  else printl("failed.");
+  var x = parse_float("-3.14");
+  printl($"x = {2.5 + x:.2}");
   return 0;
 }

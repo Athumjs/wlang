@@ -126,6 +126,12 @@ struct IRExpr irUnary(struct Expr *expr, struct MIRContext *ctx) {
       };
     }
     inst->operands[inst->operands_len++] = expr_o.operand;
+    return (struct IRExpr){
+      .operand = (struct IROperand){
+        .kind = Operand_Register,
+        .ref = inst->vl
+      }
+    };
   }
 
   else if (expr->expr_unary.op == TOKEN_INCREMENT || expr->expr_unary.op == TOKEN_DECREMENT) {
