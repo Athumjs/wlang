@@ -4,6 +4,7 @@ struct IRExpr irExpr(struct Expr *expr, struct MIRContext *ctx) {
   struct IRExpr ir_expr = {0};
 
   if (expr->kind == Expr_Assign) ir_expr = irAssign(expr, ctx);
+  else if (expr->kind == Expr_Ternary) ir_expr = irTernary(expr, ctx);
   else if (expr->kind == Expr_Logical) ir_expr = irLogical(expr, ctx);
   else if (expr->kind == Expr_Compare) ir_expr = irCompare(expr, ctx);
   else if (expr->kind == Expr_Binary) ir_expr = irBinary(expr, ctx);

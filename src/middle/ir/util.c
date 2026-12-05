@@ -460,3 +460,73 @@ void buildSlice(struct IROperand *operand, struct Type *type, struct MIRContext 
     .ref = inst->vl
   };
 }
+
+void emitCopyAggregate(struct IROperand *operand, int64_t vl, struct IRType *type, struct MIRContext *ctx) {
+  for (int i = 0; i < type->struct_.types_len; i++) {
+    struct IRInstruction *gep = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
+    gep->elem_type = *type;
+    gep->operands[gep->operands_len++] = *operand;
+
+    gep->operands[gep->operands_len++] = (struct IROperand){
+      .kind = Operand_Constant,
+      .op_type.kind = IRTYPEK_OTHER,
+      .op_type.other = IRTYPE_i32,
+      .constant = (struct IRValue){
+        .kind = Value_Int,
+        .i = 0
+      }
+    };
+
+    gep->operands[gep->operands_len++] = (struct IROperand){
+      .kind = Operand_Constant,
+      .op_type.kind = IRTYPEK_OTHER,
+      .op_type.other = IRTYPE_i32,
+      .constant = (struct IRValue){
+        .kind = Value_Int,
+        .i = i
+      }
+    }; 
+
+    struct IRInstruction *gep2 = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
+    gep2->elem_type = *type;
+    addOperandRef(2, vl, IRTYPE_PTR, gep2);
+
+    gep2->operands[gep2->operands_len++] = (struct IROperand){
+      .kind = Operand_Constant,
+      .op_type.kind = IRTYPEK_OTHER,
+      .op_type.other = IRTYPE_i32,
+      .constant = (struct IRValue){
+        .kind = Value_Int,
+        .i = 0
+      }
+    };
+
+    gep2->operands[gep2->operands_len++] = (struct IROperand){
+      .kind = Operand_Constant,
+      .op_type.kind = IRTYPEK_OTHER,
+      .op_type.other = IRTYPE_i32,
+      .constant = (struct IRValue){
+        .kind = Value_Int,
+        .i = i
+      }
+    };
+
+    if (type->struct_.types[i].kind == IRTYPEK_STRUCT) {
+      struct IROperand src = (struct IROperand){
+        .kind = Operand_Register,
+        .op_type = IRTYPE_PTR,
+        .ref = gep->vl
+      };
+      emitCopyAggregate(&src, gep2->vl, &type->struct_.types[i], ctx);
+      continue;
+    }
+
+    struct IRInstruction *load = newInst(OPCODE_LOAD, NULL, 1, 1, ctx->block, ctx);
+    load->type = type->struct_.types[i];
+    addOperandRef(2, gep->vl, gep->type, load);
+
+    struct IRInstruction *store = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+    addOperandRef(2, load->vl, load->type, store);
+    addOperandRef(2, gep2->vl, gep2->type, store);
+  }
+}

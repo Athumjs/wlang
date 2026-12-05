@@ -10,16 +10,16 @@ Clone the repository:
 git clone https://github.com/athumjs/wlang
 cd wlang
 ```
-Configure the project:
+Configure the project (with AddressSanitizer enabled for debugging):
 ```bash
-cmake -B build
+cmake -B build -DENABLE_ASAN=ON
 ```
 Build:
 ```bash
 cmake --build build
 ```
 
-> This project uses AddressSanitizer (`ASan`) to detect memory leaks and segmentation faults.
+> AddressSanitizer (`ASan`) is optional (`OFF` by default for release builds), so enabling `-DENABLE_ASAN=ON` is recommended during development to catch memory leaks and segmentation faults.
 
 ## Project Structure
 

@@ -2,6 +2,7 @@
 
 struct Symbol *resolveExpr(struct SymbolTable *table, struct Expr *expr) {
   if (expr->kind == Expr_Assign) return resolveExprAssign(table, expr);
+  else if (expr->kind == Expr_Ternary) return resolveExprTernary(table, expr);
   else if (expr->kind == Expr_Logical) return resolveExprLogical(table, expr);
   else if (expr->kind == Expr_Compare) return resolveExprCompare(table, expr);
   else if (expr->kind == Expr_Binary) return resolveExprBinary(table, expr);

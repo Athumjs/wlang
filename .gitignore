@@ -1,3 +1,6 @@
 .cache/
 build/
+build-release/
+dist/
 compile_commands.json
+*.tar.gz

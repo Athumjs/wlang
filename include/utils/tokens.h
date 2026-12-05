@@ -76,7 +76,8 @@
   X(TOKEN_LBRACKET, "[") \
   X(TOKEN_RBRACKET, "]") \
   X(TOKEN_AT, "@") \
-  X(TOKEN_ELLIPSIS, "...")
+  X(TOKEN_ELLIPSIS, "...") \
+  X(TOKEN_QUESTION, "?")
 
 #define OTHERS \
   X(LITERAL_INTEGER, "literal") \

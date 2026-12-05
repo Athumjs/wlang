@@ -40,64 +40,8 @@ void fillStruct(int64_t vl, struct IRType *type, struct Expr *expr, struct MIRCo
         struct Type *ftype = expr->expr_struct.fields[i].expr->type;
 
         if (ftype->kind == Type_Slice || ftype->kind == Type_Named) {
-          struct IRType ftype_ir = resolveTypeIR(ctx->module, ftype, ctx->arena);
-          for (int j = 0; j < ftype_ir.struct_.types_len; j++) {
-            struct IRInstruction *gep = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
-            gep->elem_type = ftype_ir;
-            gep->operands[gep->operands_len++] = expr_o.operand;
-
-            gep->operands[gep->operands_len++] = (struct IROperand){
-              .kind = Operand_Constant,
-              .op_type.kind = IRTYPEK_OTHER,
-              .op_type.other = IRTYPE_i32,
-              .constant = (struct IRValue){
-                .kind = Value_Int,
-                .i = 0
-              }
-            };
-
-            gep->operands[gep->operands_len++] = (struct IROperand){
-              .kind = Operand_Constant,
-              .op_type.kind = IRTYPEK_OTHER,
-              .op_type.other = IRTYPE_i32,
-              .constant = (struct IRValue){
-                .kind = Value_Int,
-                .i = j
-              }
-            };
-
-            struct IRInstruction *load = newInst(OPCODE_LOAD, NULL, 1, 1, ctx->block, ctx);
-            load->type = ftype_ir.struct_.types[j];
-            addOperandRef(2, gep->vl, gep->type, load);
-
-            struct IRInstruction *gep2 = newInst(OPCODE_GEP, NULL, 1, 3, ctx->block, ctx);
-            gep2->elem_type = ftype_ir;
-            addOperandRef(2, field->vl, IRTYPE_PTR, gep2);
-
-            gep2->operands[gep2->operands_len++] = (struct IROperand){
-              .kind = Operand_Constant,
-              .op_type.kind = IRTYPEK_OTHER,
-              .op_type.other = IRTYPE_i32,
-              .constant = (struct IRValue){
-                .kind = Value_Int,
-                .i = 0
-              }
-            };
-
-            gep2->operands[gep2->operands_len++] = (struct IROperand){
-              .kind = Operand_Constant,
-              .op_type.kind = IRTYPEK_OTHER,
-              .op_type.other = IRTYPE_i32,
-              .constant = (struct IRValue){
-                .kind = Value_Int,
-                .i = j
-              }
-            };
-
-            struct IRInstruction *store = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
-            addOperandRef(2, load->vl, load->type, store);
-            addOperandRef(2, gep2->vl, gep2->type, store);
-          }
+          struct IRType ftype_ir = resolveTypeIR(ctx->module, ftype, ctx->arena); 
+          emitCopyAggregate(&expr_o.operand, field->vl, &ftype_ir, ctx);
         } else {
           struct IRInstruction *store = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
           store->operands[store->operands_len++] = expr_o.operand;

@@ -11,6 +11,7 @@ struct Flow {
 
 // expr/binary.c
 struct Symbol *resolveExprAssign(struct SymbolTable *table, struct Expr *expr);
+struct Symbol *resolveExprTernary(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprLogical(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprCompare(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprBinary(struct SymbolTable *table, struct Expr *expr);
@@ -58,6 +59,7 @@ void resolveTypes(struct SymbolTable *table);
 
 // types/expr/binary.c
 struct Type *typeExprAssign(struct SymbolTable *table, struct Expr *expr);
+struct Type *typeExprTernary(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprLogical(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprCompare(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprBinary(struct SymbolTable *table, struct Expr *expr);
