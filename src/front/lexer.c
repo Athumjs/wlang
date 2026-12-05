@@ -47,17 +47,17 @@ void addTokenNum(struct Tokens *tokens, struct Arena *arena, enum TokenType t,
     }
   }
 
-  else if (t == LITERAL_INTEGER) {
+  else if (t == LITERAL_INTEGER || t == LITERAL_LONG) {
     errno = 0;
     literal.numInt = strtoll(v, NULL, b);
 
     if (errno == ERANGE) {
       literal.numUint = strtoull(v, NULL, b);
-      t = LITERAL_UINTEGER;
+      t = (t == LITERAL_LONG) ? LITERAL_ULONG : LITERAL_UINTEGER;
     }
   }
 
-  else if (t == LITERAL_UINTEGER)
+  else if (t == LITERAL_UINTEGER || t == LITERAL_ULONG)
     literal.numUint = strtoull(v, NULL, b);
 
   addToken(tokens, arena, t, literal, l, c);

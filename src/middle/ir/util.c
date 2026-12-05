@@ -208,8 +208,18 @@ struct IRValue irNumber(struct Expr *expr) {
     value.i = expr->expr_literal.literal.numInt;
   }
 
+  if (expr->expr_literal.kind == LITERAL_LONG) {
+    value.kind = Value_Long;
+    value.i = expr->expr_literal.literal.numInt;
+  }
+
   else if (expr->expr_literal.kind == LITERAL_UINTEGER) {
     value.kind = Value_UInt;
+    value.u = expr->expr_literal.literal.numUint;
+  }
+
+  else if (expr->expr_literal.kind == LITERAL_ULONG) {
+    value.kind = Value_ULong;
     value.u = expr->expr_literal.literal.numUint;
   }
 
@@ -271,9 +281,9 @@ struct IRValue irValueGlobal(struct Expr *expr, struct Arena *arena) {
   value.kind = lvalue.kind;
 
   if (expr->expr_binary.op == TOKEN_PLUS) {
-    if (value.kind == Value_Int)
+    if (value.kind == Value_Int || value.kind == Value_Long)
       value.i = lvalue.i + rvalue.i;
-    else if (value.kind == Value_UInt)
+    else if (value.kind == Value_UInt || value.kind == Value_ULong)
       value.u = lvalue.u + rvalue.u;
     else if (value.kind == Value_Float)
       value.f = lvalue.f + rvalue.f;
@@ -281,9 +291,9 @@ struct IRValue irValueGlobal(struct Expr *expr, struct Arena *arena) {
   }
 
   if (expr->expr_binary.op == TOKEN_MINUS) {
-    if (value.kind == Value_Int)
+    if (value.kind == Value_Int || value.kind == Value_Long)
       value.i = lvalue.i - rvalue.i;
-    else if (value.kind == Value_UInt)
+    else if (value.kind == Value_UInt || value.kind == Value_ULong)
       value.u = lvalue.u - rvalue.u;
     else if (value.kind == Value_Float)
       value.f = lvalue.f - rvalue.f;
@@ -291,9 +301,9 @@ struct IRValue irValueGlobal(struct Expr *expr, struct Arena *arena) {
   }
 
   if (expr->expr_binary.op == TOKEN_ASTERISK) {
-    if (value.kind == Value_Int)
+    if (value.kind == Value_Int || value.kind == Value_Long)
       value.i = lvalue.i * rvalue.i;
-    else if (value.kind == Value_UInt)
+    else if (value.kind == Value_UInt || value.kind == Value_ULong)
       value.u = lvalue.u * rvalue.u;
     else if (value.kind == Value_Float)
       value.f = lvalue.f * rvalue.f;
@@ -301,9 +311,9 @@ struct IRValue irValueGlobal(struct Expr *expr, struct Arena *arena) {
   }
 
   if (expr->expr_binary.op == TOKEN_SLASH) {
-    if (value.kind == Value_Int)
+    if (value.kind == Value_Int || value.kind == Value_Long)
       value.i = lvalue.i / rvalue.i;
-    else if (value.kind == Value_UInt)
+    else if (value.kind == Value_UInt || value.kind == Value_ULong)
       value.u = lvalue.u / rvalue.u;
     else if (value.kind == Value_Float)
       value.f = lvalue.f / rvalue.f;
@@ -311,9 +321,9 @@ struct IRValue irValueGlobal(struct Expr *expr, struct Arena *arena) {
   }
 
   if (expr->expr_binary.op == TOKEN_MOD) {
-    if (value.kind == Value_Int)
+    if (value.kind == Value_Int || value.kind == Value_Long)
       value.i = lvalue.i % rvalue.i;
-    else if (value.kind == Value_UInt)
+    else if (value.kind == Value_UInt || value.kind == Value_ULong)
       value.u = lvalue.u % rvalue.u;
     else if (value.kind == Value_Float)
       value.f = fmodf(lvalue.f, rvalue.f);

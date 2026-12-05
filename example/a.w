@@ -1,14 +1,12 @@
 import std.io;
+import std.fs;
 using std.io;
+using std.fs;
 
 set main() {
-  var name = readline();
-  printl($"your name is {name}");
-  var buf: char[64];
-  var slice: []char;
-  slice.ptr = buf;
-  slice.len = 64;
-  read(slice);
-  print($"your type: {slice}");
+  writefile("a.txt", "Hello World!");
+  printl(readfile("a.txt"));
+  appendfile("a.txt", "\nSecond Line\n");
+  print(readfile("a.txt"));
   return 0;
 }

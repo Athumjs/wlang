@@ -135,8 +135,10 @@ struct IRPhi {
 
 enum IRValueKind {
   Value_Int,
+  Value_Long,
   Value_Char,
   Value_UInt,
+  Value_ULong,
   Value_Float,
   Value_Double,
   Value_String,

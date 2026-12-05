@@ -67,7 +67,7 @@ public struct StringBuilder {
     }
 
     var neg = false;
-    var num: ulong = 0ULL;
+    var num: ulong = 0;
 
     if (value < 0) {
       neg = true;
@@ -97,7 +97,7 @@ public struct StringBuilder {
       return;
     }
 
-    var num: ulong = 0ULL;
+    var num: ulong = 0;
 
     if (value > 0)
       num = value;
