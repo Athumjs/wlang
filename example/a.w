@@ -1,13 +1,16 @@
 import std.io;
+import std.fs;
 using std.io;
-
-enum Color {
-  Red = 1000,
-  Green,
-  Blue
-};
+using std.fs;
 
 set main() {
-  print($"{Color.Green}");
+  var x = mkdir("text");
+  if (x)
+    printl("success!");
+  else printl("failed.");
+  x = rmdir("test");
+  if (x)
+    printl("success!");
+  else printl("failed.");
   return 0;
 }
