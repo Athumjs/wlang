@@ -1,34 +1,44 @@
 #pragma once
 
+#include <utils/error.h>
 #include <utils/nodes.h>
 #include <utils/numeric.h>
 
-static int resolveSizeArray(struct Expr *expr) {
+static int resolveSizeArray(const char *filename, struct Expr *expr) {
   if (expr->kind == Expr_Binary) {
-    int indexL = resolveSizeArray(expr->expr_binary.left);
-    int indexR = resolveSizeArray(expr->expr_binary.right);
+    int indexL = resolveSizeArray(filename, expr->expr_binary.left);
+    int indexR = resolveSizeArray(filename, expr->expr_binary.right);
+    int result = 0;
 
     if (expr->expr_binary.op == TOKEN_PLUS)
-      return indexL + indexR;
+      result = indexL + indexR;
     else if (expr->expr_binary.op == TOKEN_MINUS)
-      return indexL - indexR;
+      result = indexL - indexR;
     else if (expr->expr_binary.op == TOKEN_ASTERISK)
-      return indexL * indexR;
+      result = indexL * indexR;
     else if (expr->expr_binary.op == TOKEN_SLASH)
-      return indexL / indexR;
+      result = indexL / indexR;
+    if (result < 0)
+      errorLang(filename, expr->line, expr->column, "declared as an array with a negative size");
+    return result;
   }
 
   else if (expr->kind == Expr_Literal) {
-    if (expr->expr_literal.kind == LITERAL_INTEGER)
+    if (expr->expr_literal.kind == LITERAL_INTEGER) {
+      if (expr->expr_literal.literal.numInt < 0)
+          errorLang(filename, expr->line, expr->column, "declared as an array with a negative size");
       return expr->expr_literal.literal.numInt;
-    else if (expr->expr_literal.kind == LITERAL_UINTEGER)
+    } else if (expr->expr_literal.kind == LITERAL_UINTEGER) {
+      if (expr->expr_literal.literal.numUint < 0)
+          errorLang(filename, expr->line, expr->column, "declared as an array with a negative size");
       return expr->expr_literal.literal.numUint;
+    }
   }
 
   else if (expr->kind == Expr_Cast)
-    return resolveSizeArray(expr->expr_cast.value);
+    return resolveSizeArray(filename, expr->expr_cast.value);
 
-  return -1;
+  errorLang(filename, expr->line, expr->column, "array size must be a constant integer expression");
 }
 
 static inline uint8_t isNumeric(struct Type *type) {
@@ -72,13 +82,23 @@ static inline uint8_t isChar(struct Type *type) {
   return type->kind == Type_Primitive && type->type_primitive.type == Primitive_Char;
 }
 
-static inline uint8_t canImplicitConvert(struct SymbolTable *table, struct Type *t1, struct Type *t2) {
-  if (cmpTT(table, t1, t2)) return 1;
+static inline uint8_t canImplicitConvert(struct Type *t1, struct Type *t2) {
+  if (cmpTT(t1, t2)) return 1; 
+
   if (isFunction(t1) && isFunction(t2))
-    return canImplicitConvert(table, t1->type_function.retType, t2->type_function.retType);
+    return canImplicitConvert(t1->type_function.retType, t2->type_function.retType);
 
   if (isPointer(t1) && isPointer(t2))
-    return canImplicitConvert(table, t1->type_pointer.base, t2->type_pointer.base);
+    return canImplicitConvert(t1->type_pointer.base, t2->type_pointer.base);
+
+  if (isArray(t1) && isPointer(t2))
+    return canImplicitConvert(t1->type_array.base, t2->type_pointer.base);
+
+  if (isArray(t1) && t2->kind == Type_Slice)
+    return canImplicitConvert(t1->type_array.base, t2->type_slice);
+  
+  if (isPointer(t1) && isArray(t2))
+    return canImplicitConvert(t1->type_pointer.base, t2->type_array.base);
 
   if (isSignedInteger(t1) && isSignedInteger(t2))
     return rankType(t1) <= rankType(t2);
@@ -88,6 +108,12 @@ static inline uint8_t canImplicitConvert(struct SymbolTable *table, struct Type 
 
   if (isFloating(t1) && isFloating(t2))
     return rankType(t1) <= rankType(t2);
+
+  if (t1->kind == Type_Enum && isInteger(t2))
+    return 1;
+
+  if (t1->kind == Type_Primitive && t1->type_primitive.is_constant && isInteger(t2))
+    return 1;
 
   return 0;
 }
@@ -112,7 +138,7 @@ static inline uint8_t isInt(int64_t num) {
 }
 
 static inline uint8_t isLong(int64_t num) {
-  return num >= -9223372036854775808 && num <= 9223372036854775807;
+  return num >= (-9223372036854775807LL - 1) && num <= 9223372036854775807LL;
 }
 
 static inline uint8_t isUbyte(uint64_t num) {

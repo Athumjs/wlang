@@ -47,17 +47,17 @@ void addTokenNum(struct Tokens *tokens, struct Arena *arena, enum TokenType t,
     }
   }
 
-  else if (t == LITERAL_INTEGER) {
+  else if (t == LITERAL_INTEGER || t == LITERAL_LONG) {
     errno = 0;
     literal.numInt = strtoll(v, NULL, b);
 
     if (errno == ERANGE) {
       literal.numUint = strtoull(v, NULL, b);
-      t = LITERAL_UINTEGER;
+      t = (t == LITERAL_LONG) ? LITERAL_ULONG : LITERAL_UINTEGER;
     }
   }
 
-  else if (t == LITERAL_UINTEGER)
+  else if (t == LITERAL_UINTEGER || t == LITERAL_ULONG)
     literal.numUint = strtoull(v, NULL, b);
 
   addToken(tokens, arena, t, literal, l, c);
@@ -106,6 +106,7 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
 
   while (index < len) {
     if (mode == Mode_Text) {
+      int sCol = col;
       int start = index;
       while (code[index] && code[index] != '"') {
         if (code[index] == '{') {
@@ -118,12 +119,32 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
         NEXT();
       }
 
-      if (mode == Mode_Text && code[index] != '"') {
+      if (mode == Mode_Text && code[index] != '"')
         errorLang(filename, line, col, "missing terminating '\"' character");
-      }
 
-      addTokenString(tokens, arena, LITERAL_STRING, code + start, index - start,
-                     line, col - (index - start));
+      size_t raw_len = index - start;
+      char *buffer = arena_alloc(arena, raw_len + 1);
+      size_t out_len = 0;
+
+      for (int i = 0; i < raw_len; i++) {
+        if (code[start + i] == '\\') {
+          i++;
+          switch (code[start + i]) {
+            case 'n': buffer[out_len++] = '\n'; break;
+            case 't': buffer[out_len++] = '\t'; break;
+            case 'r': buffer[out_len++] = '\r'; break;
+            case '\\': buffer[out_len++] = '\\'; break;
+            case '"': buffer[out_len++] = '"'; break;
+            case '0': buffer[out_len++] = '\0'; break;
+            default:
+              errorLang(filename, line, col, "invalid escape sequence");
+          }
+        } else buffer[out_len++] = code[start + i];
+      }
+      buffer[out_len] = '\0';
+
+      addTokenString(tokens, arena, LITERAL_STRING, buffer, out_len,
+                     line, sCol);
       if (code[index] == '"') {
         mode = Mode_Normal;
         addTokenString(tokens, arena, TEMPLATE_END, "", 0, line,
@@ -152,9 +173,8 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
       while (code[index] && (code[index] != '*' || code[index + 1] != '/'))
         NEXT();
 
-      if (code[index] != '*' || code[index + 1] != '/') {
+      if (code[index] != '*' || code[index + 1] != '/')
         errorLang(filename, line, col, "unterminated /* comment");
-      }
 
       NEXT();
       NEXT();
@@ -171,6 +191,7 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
 
     if (code[index] == '"') {
       NEXT();
+      int sCol = col;
       int start = index;
       while (code[index] && code[index] != '"') {
         if (code[index] == '\\')
@@ -178,12 +199,32 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
         NEXT();
       }
 
-      if (code[index] != '"') {
+      if (code[index] != '"')
         errorLang(filename, line, col, "missing terminating '\"' character");
-      }
 
-      addTokenString(tokens, arena, LITERAL_STRING, code + start, index - start,
-                     line, col - (index - start));
+      size_t raw_len = index - start;
+      char *buffer = arena_alloc(arena, raw_len + 1);
+      size_t out_len = 0;
+
+      for (int i = 0; i < raw_len; i++) {
+        if (code[start + i] == '\\') {
+          i++;
+          switch (code[start + i]) {
+            case 'n': buffer[out_len++] = '\n'; break;
+            case 't': buffer[out_len++] = '\t'; break;
+            case 'r': buffer[out_len++] = '\r'; break;
+            case '\\': buffer[out_len++] = '\\'; break;
+            case '"': buffer[out_len++] = '"'; break;
+            case '0': buffer[out_len++] = '\0'; break;
+            default:
+              errorLang(filename, line, col, "invalid escape sequence");
+          }
+        } else buffer[out_len++] = code[start + i];
+      }
+      buffer[out_len] = '\0';
+      
+      addTokenString(tokens, arena, LITERAL_STRING, buffer, out_len,
+                     line, sCol);
       NEXT();
       continue;
     }
@@ -291,10 +332,34 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
           type = LITERAL_DOUBLE;
         }
 
+        if (base == 10 && tolower(code[index]) == 'e') {
+          buffer[i++] = code[index];
+          NEXT();
+          type = LITERAL_DOUBLE;
+        }
+
         if (!isNum(code[index], base))
           break;
         buffer[i++] = code[index];
         NEXT();
+      }
+
+      if (memcmp(code + index, "ll", 2) == 0 || memcmp(code + index, "LL", 2) == 0) {
+        NEXT(); NEXT();
+        buffer[i] = '\0';
+        type = LITERAL_LONG;
+        addTokenNum(tokens, arena, type, buffer, i, base, line,
+                  col - (index - start));
+        continue;
+      }
+
+      if (memcmp(code + index, "ull", 3) == 0 || memcmp(code + index, "ULL", 3) == 0) {
+        NEXT(); NEXT(); NEXT();
+        buffer[i] = '\0';
+        type = LITERAL_ULONG;
+        addTokenNum(tokens, arena, type, buffer, i, base, line,
+                  col - (index - start));
+        continue;
       }
 
       if (code[index] == '_') {

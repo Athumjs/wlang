@@ -34,14 +34,15 @@ static struct Flow stmtWhile(struct SymbolTable *table, struct Stmt *stmt) {
 static struct Flow stmtFor(struct SymbolTable *table, struct Stmt *stmt) {
   table->scope = stmt->stmt_for.scope;
   if (stmt->stmt_for.init != NULL) typeDecl(table, stmt->stmt_for.init);
-  typeExpr(table, stmt->stmt_for.condition);
+  if (stmt->stmt_for.condition != NULL) typeExpr(table, stmt->stmt_for.condition);
   if (stmt->stmt_for.update != NULL) typeExpr(table, stmt->stmt_for.update);
   struct Flow flow = typeStmt(table, stmt->stmt_for.body);
 
   if (stmt->stmt_for.condition == NULL) {
     flow.next = flow.break_;
     flow.return_ = flow.return_;
-  }
+  } else
+    flow.next = 1;
 
   return flow;
 }
@@ -53,14 +54,26 @@ static struct Flow stmtReturn(struct SymbolTable *table, struct Stmt *stmt) {
     table->scope->retType->type_primitive.type = Primitive_Void;
   } else table->scope->retType = typeExpr(table, stmt->stmt_return);
 
-  if (table->scope->expectType->kind == Type_Auto)
+  if (table->scope->expectType->kind == Type_Auto) {
     table->scope->expectType = table->scope->retType;
+    if (table->scope->expectType->kind == Type_Primitive)
+      table->scope->expectType->type_primitive.is_constant = 0;
+  }
 
-  if (!cmpTT(table, table->scope->expectType, table->scope->retType) && !canImplicitConvert(table, table->scope->retType, table->scope->expectType)) {
-    struct String t1 = getType(table->scope->retType, table->program->arena);
-    struct String t2 = getType(table->scope->expectType, table->program->arena);
-    errorLang(table->program->filename, stmt->line, stmt->column, "type '%.*s' is not assignable to type '%.*s'",
+  if (!cmpTT(table->scope->retType, table->scope->expectType)) {
+    if (!canImplicitConvert(table->scope->retType, table->scope->expectType)) {
+      struct String t1 = getType(table->scope->retType, table->program->arena);
+      struct String t2 = getType(table->scope->expectType, table->program->arena);
+      errorLang(table->program->filename, stmt->line, stmt->column, "type '%.*s' is not assignable to type '%.*s'",
         t1.length, t1.start, t2.length, t2.start);
+    }
+
+    struct Expr *expr = arena_alloc(table->program->arena, sizeof(struct Expr));
+    expr->kind = Expr_Cast;
+    expr->type = table->scope->expectType;
+    expr->expr_cast.type = table->scope->expectType;
+    expr->expr_cast.value = stmt->stmt_return;
+    stmt->stmt_return = expr;
   }
 
   if (stmt->stmt_return != NULL)

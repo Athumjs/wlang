@@ -9,9 +9,6 @@ struct Flow {
   uint8_t continue_;
 };
 
-// expr/expr.c
-struct Symbol *resolveExpr(struct SymbolTable *table, struct Expr *expr);
-
 // expr/binary.c
 struct Symbol *resolveExprAssign(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprLogical(struct SymbolTable *table, struct Expr *expr);
@@ -32,14 +29,17 @@ struct Symbol *resolveExprCallback(struct SymbolTable *table, struct Expr *expr)
 struct Symbol *resolveExprStruct(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprArray(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprThis(struct SymbolTable *table, struct Expr *expr);
+struct Symbol *resolveExprTemplate(struct SymbolTable *table, struct Expr *expr);
 struct Symbol *resolveExprIdentifier(struct SymbolTable *table, struct Expr *expr);
+struct Symbol *resolveExprNamespace(struct SymbolTable *table, struct Expr *expr);
 
 // symbols.c
 void resolveSymbols(struct SymbolTable *table);
 void resolveDecl(struct SymbolTable *table, struct Decl *decl);
 
 // imports.c
-void resolveImports(struct SymbolTable *table, struct Module *modules);
+void resolveImports(struct SymbolTable *table);
+void resolveUsing(struct SymbolTable *table, struct Decl *decl);
 
 // stmt.c
 void resolveStmt(struct SymbolTable *table, struct Stmt *stmt);
@@ -76,8 +76,7 @@ struct Type *typeExprCallback(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprStruct(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr);
+struct Type *typeExprTemplate(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprThis(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExprIdentifier(struct SymbolTable *table, struct Expr *expr);
-
-// types/expr/expr.c
-struct Type *typeExpr(struct SymbolTable *table, struct Expr *expr);
+struct Type *typeExprSizeof(struct SymbolTable *table, struct Expr *expr);

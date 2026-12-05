@@ -8,7 +8,10 @@ struct SymbolTable {
   struct Scope *scope;
   struct Hashmap *exports;
   struct Program *program;
+  struct Module *modules;
   int loop;
 };
 
-void semantic(struct SymbolTable *table, struct Module *modules);
+void semantic(struct SymbolTable *table, uint8_t main_file);
+struct Symbol *resolveExpr(struct SymbolTable *table, struct Expr *expr);
+struct Type *typeExpr(struct SymbolTable *table, struct Expr *expr);

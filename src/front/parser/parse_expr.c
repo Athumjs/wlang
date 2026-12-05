@@ -4,32 +4,36 @@
 
 struct Type *exprType(int *i, struct Tokens *tokens, struct Program *program) {
   struct Type *type = arena_alloc(program->arena, sizeof(struct Type));
+  type->line = tokens->token[*i].line;
+  type->column = tokens->token[*i].column;
 
   if (PEEK() == IDENTIFIER) {
+    struct String str = CONSUME(IDENTIFIER).string;
+
+    if (PEEK() == TOKEN_DOUBLE_COLON) {
+      type->kind = Type_Namespace;
+      type->type_namespace.parts = arena_alloc(program->arena, 2 * sizeof(struct String));
+      type->type_namespace.parts_cap = 2;
+      type->type_namespace.parts_len = 1;
+      type->type_namespace.parts[0] = str;
+
+      while (PEEK() == TOKEN_DOUBLE_COLON) {
+        CONSUME(TOKEN_DOUBLE_COLON);
+        if (type->type_namespace.parts_len == type->type_namespace.parts_cap) {
+          size_t oldCap = type->type_namespace.parts_cap;
+          type->type_namespace.parts_cap *= 2;
+          struct String *temp = arena_alloc(program->arena, type->type_namespace.parts_cap * sizeof(struct String));
+          memcpy(temp, type->type_namespace.parts, oldCap * sizeof(struct String));
+          type->type_namespace.parts = temp;
+        }
+        type->type_namespace.parts[type->type_namespace.parts_len++] = CONSUME(IDENTIFIER).string;
+      }
+
+      return type;
+    }
+
     type->kind = Type_Named;
-    type->type_named.name = CONSUME(IDENTIFIER).string;
-
-    while (1) {
-      if (PEEK() == TOKEN_LBRACKET) {
-        struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
-        temp->kind = Type_Array;
-        temp->type_array.base = type;
-        CONSUME(TOKEN_LBRACKET);
-        temp->type_array.expr = parseExpr(i, tokens, program);
-        CONSUME(TOKEN_RBRACKET);
-        type = temp;
-      }
-
-      else if (PEEK() == TOKEN_ASTERISK) {
-        struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
-        temp->kind = Type_Pointer;
-        temp->type_pointer.base = type;
-        CONSUME(TOKEN_ASTERISK);
-        type = temp;
-      }
-
-      else break;
-    } 
+    type->type_named.name = str; 
   }
 
   else if (PEEK() == TOKEN_LPAREN) {
@@ -61,6 +65,35 @@ struct Type *exprType(int *i, struct Tokens *tokens, struct Program *program) {
     CONSUME(TOKEN_RPAREN);
     CONSUME(TOKEN_ARROW);
     type->type_function.retType = exprType(i, tokens, program);
+  }
+
+  else if (PEEK() == TOKEN_LBRACKET) {
+    type->kind = Type_Slice;
+    CONSUME(TOKEN_LBRACKET);
+    CONSUME(TOKEN_RBRACKET);
+    type->type_slice = exprType(i, tokens, program);
+  }
+
+  else if (PEEK() == TOKEN_ASTERISK) {
+    type->kind = Type_Pointer;
+    CONSUME(TOKEN_ASTERISK);
+    type->type_pointer.base = exprType(i, tokens, program);
+  }
+
+  while (1) {
+    if (PEEK() == TOKEN_LBRACKET) {
+      struct Type *temp = arena_alloc(program->arena, sizeof(struct Type));
+      temp->line = tokens->token[*i].line;
+      temp->column = tokens->token[*i].column;
+      temp->kind = Type_Array;
+      temp->type_array.base = type;
+      CONSUME(TOKEN_LBRACKET);
+      temp->type_array.expr = parseExpr(i, tokens, program);
+      CONSUME(TOKEN_RBRACKET);
+      type = temp;
+    }
+
+    else break;
   }
 
   return type;
@@ -144,8 +177,12 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
           .name = CONSUME(IDENTIFIER).string,
           .expr = NULL
         };
-        CONSUME(TOKEN_COLON);
-        field.expr = parseExpr(i, tokens, program);
+
+        if (PEEK() == TOKEN_COLON) {
+          CONSUME(TOKEN_COLON);
+          field.expr = parseExpr(i, tokens, program);
+        }
+
         expr->expr_struct.fields[expr->expr_struct.fields_len++] = field;
         if (PEEK() == TOKEN_COMMA) CONSUME(TOKEN_COMMA);
         else break;
@@ -183,8 +220,46 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
     return expr;
   }
 
-  else if (PEEK() == LITERAL_INTEGER || PEEK() == LITERAL_UINTEGER || PEEK() == LITERAL_FLOAT || PEEK() == LITERAL_DOUBLE ||
-      PEEK() == LITERAL_CHAR || PEEK() == LITERAL_STRING || PEEK() == LITERAL_BOOLEAN) {
+  else if (PEEK() == TEMPLATE_START) {
+    CONSUME(TEMPLATE_START);
+    struct Expr *expr = newExpr(i, tokens, program, Expr_Template);
+    expr->expr_template.parts = arena_alloc(program->arena, 2 * sizeof(struct Expr *));
+    expr->expr_template.parts_cap = 2;
+    expr->expr_template.parts_len = 1;
+    expr->expr_template.parts[0] = parseExpr(i, tokens, program);
+
+    int precision = 6;
+    if (PEEK() == TOKEN_COLON) {
+      CONSUME(TOKEN_COLON);
+      CONSUME(TOKEN_DOT);
+      precision = CONSUME(LITERAL_INTEGER).numInt;
+    }
+
+    while (PEEK() != TEMPLATE_END) {
+      if (expr->expr_template.parts_len == expr->expr_template.parts_cap) {
+        size_t oldCap = expr->expr_template.parts_cap;
+        expr->expr_template.parts_cap *= 2;
+        struct Expr **temp = arena_alloc(program->arena, expr->expr_template.parts_cap * sizeof(struct Expr *));
+        memcpy(temp, expr->expr_template.parts, oldCap * sizeof(struct Expr *));
+        expr->expr_template.parts = temp;
+      }
+
+      expr->expr_template.parts[expr->expr_template.parts_len++] = parseExpr(i, tokens, program);
+      if (PEEK() == TOKEN_COLON) {
+        CONSUME(TOKEN_COLON);
+        CONSUME(TOKEN_DOT);
+        precision = CONSUME(LITERAL_INTEGER).numInt;
+      }
+    }
+
+    CONSUME(TEMPLATE_END);
+    expr->expr_template.precision = precision;
+    return expr;
+  }
+
+  else if (PEEK() == LITERAL_INTEGER || PEEK() == LITERAL_LONG || PEEK() == LITERAL_UINTEGER || PEEK() == LITERAL_ULONG ||
+      PEEK() == LITERAL_FLOAT || PEEK() == LITERAL_DOUBLE || PEEK() == LITERAL_CHAR || PEEK() == LITERAL_STRING ||
+      PEEK() == LITERAL_BOOLEAN) {
     struct Expr *expr = newExpr(i, tokens, program, Expr_Literal);
     expr->expr_literal.kind = PEEK();
     expr->expr_literal.literal = CONSUME(PEEK());
@@ -194,15 +269,50 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
   else if (PEEK() == TOKEN_THIS) {
     struct Expr *expr = newExpr(i, tokens, program, Expr_This);
     CONSUME(TOKEN_THIS);
+    if (PEEK() != TOKEN_DOT) return expr;
     CONSUME(TOKEN_DOT);
     expr->expr_this.str = CONSUME(IDENTIFIER).string;
     return expr;
   }
 
   else if (PEEK() == IDENTIFIER) {
+    struct String str = CONSUME(IDENTIFIER).string;
+
+    if (PEEK() == TOKEN_DOUBLE_COLON) {
+      struct Expr *expr = newExpr(i, tokens, program, Expr_Namespace);
+      expr->expr_namespace.parts = arena_alloc(program->arena, 2 * sizeof(struct String));
+      expr->expr_namespace.parts_cap = 2;
+      expr->expr_namespace.parts_len = 1;
+      expr->expr_namespace.parts[0] = str;
+
+      while (PEEK() == TOKEN_DOUBLE_COLON) {
+        CONSUME(TOKEN_DOUBLE_COLON);
+        if (expr->expr_namespace.parts_len == expr->expr_namespace.parts_cap) {
+          size_t oldCap = expr->expr_namespace.parts_cap;
+          expr->expr_namespace.parts_cap *= 2;
+          struct String *temp = arena_alloc(program->arena, expr->expr_namespace.parts_cap * sizeof(struct String));
+          memcpy(temp, expr->expr_namespace.parts, oldCap * sizeof(struct String));
+          expr->expr_namespace.parts = temp;
+        }
+        expr->expr_namespace.parts[expr->expr_namespace.parts_len++] = CONSUME(IDENTIFIER).string;
+      }
+
+      return expr;
+    }
+
     struct Expr *expr = newExpr(i, tokens, program, Expr_Identifier);
-    expr->expr_identifier.name = CONSUME(IDENTIFIER).string;
-    expr->expr_identifier.symbol = NULL;
+    expr->expr_identifier.name = str;
+    return expr;
+  }
+
+  else if (PEEK() == TOKEN_SIZEOF) {
+    struct Expr *expr = newExpr(i, tokens, program, Expr_Sizeof);
+    CONSUME(TOKEN_SIZEOF);
+    if (PEEK() == TOKEN_LPAREN) {
+      CONSUME(TOKEN_LPAREN);
+      expr->expr_sizeof = parseType(i, tokens, program);
+      CONSUME(TOKEN_RPAREN);
+    } expr->expr_sizeof = parseType(i, tokens, program);
     return expr;
   }
 

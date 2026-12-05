@@ -9,6 +9,7 @@ struct Field {
   int line;
   int column;
   int64_t index;
+  uint8_t private;
 
   union {
     struct Expr *expr;
@@ -26,6 +27,7 @@ struct Method {
   int line;
   int column;
   struct Scope *scope;
+  uint8_t private;
 };
 
 struct Var {
@@ -79,9 +81,12 @@ enum ExprKind {
   Expr_Callback,
   Expr_Struct,
   Expr_Array,
+  Expr_Template,
   Expr_Literal,
   Expr_This,
-  Expr_Identifier
+  Expr_Identifier,
+  Expr_Namespace,
+  Expr_Sizeof
 };
 
 struct Expr {
@@ -123,6 +128,7 @@ struct Expr {
       struct Expr **args;
       size_t args_len;
       size_t args_cap;
+      uint8_t is_extern;
     } expr_call;
 
     struct {
@@ -148,6 +154,14 @@ struct Expr {
     } expr_array;
 
     struct {
+      struct Expr **parts;
+      size_t parts_len;
+      size_t parts_cap;
+      struct Symbol *symbol;
+      int precision;
+    } expr_template;
+
+    struct {
       enum TokenType kind;
       union Literal literal;
     } expr_literal;
@@ -161,20 +175,36 @@ struct Expr {
       struct String name;
       struct Symbol *symbol;
     } expr_identifier;
+
+    struct {
+      struct String *parts;
+      size_t parts_len;
+      size_t parts_cap;
+      struct Symbol *symbol;
+    } expr_namespace;
+
+    struct Type *expr_sizeof;
   };
 };
 
 enum DeclKind {
   Decl_Import,
+  Decl_Using,
   Decl_Public,
+  Decl_Private,
   Decl_Variable,
   Decl_Function,
   Decl_Enum,
   Decl_Struct
 };
 
+struct Attributes {
+  uint8_t no_mangle;
+};
+
 struct Decl {
   enum DeclKind kind;
+  struct Attributes attr;
   int line;
   int column;
 
@@ -191,13 +221,20 @@ struct Decl {
           size_t parts_cap;
         } import_std;
       };
-    } decl_Import;
+    } decl_import;
+
+    struct {
+      struct String *parts;
+      size_t parts_len;
+      size_t parts_cap;
+    } decl_using;
 
     struct {
       struct Var *vars;
       size_t vars_len;
       size_t vars_cap;
       uint8_t isConst;
+      uint8_t is_extern;
     } decl_variable;
 
     struct {
@@ -208,6 +245,9 @@ struct Decl {
       size_t params_cap;
       struct Stmt *body;
       struct Scope *scope;
+      uint8_t is_variadic;
+      struct Symbol *symbol;
+      uint8_t is_extern;
     } decl_function;
 
     struct {
@@ -230,6 +270,7 @@ struct Decl {
     } decl_struct;
 
     struct Decl *decl_public;
+    struct Decl *decl_private;
   };
 };
 

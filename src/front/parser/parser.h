@@ -2,6 +2,9 @@
 
 #include <front/parser.h>
 
+// parse_attr.c
+struct Attributes parseAttr(int *i, struct Tokens *tokens, struct Program *program);
+
 // parse_expr.c
 struct Expr *parseExpr(int *i, struct Tokens *tokens, struct Program *program);
 

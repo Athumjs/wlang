@@ -1,38 +1,16 @@
-import "lib";
+import std.io;
+using std.io;
 
-// comment line;
+struct Person {
+    name: []char;
+    age: int;
+}
 
-/*
-   comment block;
-*/
-
-enum CalcKind {
-  Add,
-  Sub
-};
-
-struct Calc {
-  kind: CalcKind;
-  x: int;
-  y: int;
-
-  set add(): int {
-    return this.x + this.y;
-  }
-
-  set sub(): int {
-    return this.x - this.y;
-  }
-};
-
-set main(): int {
-  var calc: Calc = {
-    kind: CalcKind.Add,
-    x: 10,
-    y: 20
-  };
-
-  if (calc.kind == CalcKind.Add) return calc.add();
-  else return calc.sub();
-  return func(10);
+set main() {
+    var person: Person = {
+        name: "Carlos",
+        age: 39
+    };
+    printl($"Hello, {person.name}!\nYou are {person.age} years old");
+    return 0;
 }

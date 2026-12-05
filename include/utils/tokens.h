@@ -4,7 +4,9 @@
 
 #define KEYWORDS \
   X(TOKEN_IMPORT, "import") \
+  X(TOKEN_USING, "using") \
   X(TOKEN_PUBLIC, "public") \
+  X(TOKEN_PRIVATE, "private") \
   X(TOKEN_CONST, "const") \
   X(TOKEN_VAR, "var") \
   X(TOKEN_SET, "set") \
@@ -19,7 +21,9 @@
   X(TOKEN_ENUM, "enum") \
   X(TOKEN_STRUCT, "struct") \
   X(TOKEN_THIS, "this") \
-  X(TOKEN_AS, "as")
+  X(TOKEN_AS, "as") \
+  X(TOKEN_EXTERN, "extern") \
+  X(TOKEN_SIZEOF, "sizeof")
 
 #define ASSIGNMENTS \
   X(TOKEN_ASSIGN, "=") \
@@ -61,6 +65,7 @@
 #define SYMBOLS \
   X(TOKEN_COMMA, ",") \
   X(TOKEN_COLON, ":") \
+  X(TOKEN_DOUBLE_COLON, "::") \
   X(TOKEN_SEMICOLON, ";") \
   X(TOKEN_DOT, ".") \
   X(TOKEN_ARROW, "=>") \
@@ -70,10 +75,14 @@
   X(TOKEN_RBRACE, "}") \
   X(TOKEN_LBRACKET, "[") \
   X(TOKEN_RBRACKET, "]") \
+  X(TOKEN_AT, "@") \
+  X(TOKEN_ELLIPSIS, "...")
 
 #define OTHERS \
   X(LITERAL_INTEGER, "literal") \
+  X(LITERAL_LONG, "literal") \
   X(LITERAL_UINTEGER, "literal") \
+  X(LITERAL_ULONG, "literal") \
   X(LITERAL_FLOAT, "literal") \
   X(LITERAL_DOUBLE, "literal") \
   X(LITERAL_CHAR, "literal") \

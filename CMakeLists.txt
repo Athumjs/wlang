@@ -1,14 +1,33 @@
 cmake_minimum_required(VERSION 3.10)
-project(wlang VERSION 0.1.0 LANGUAGES C)
+project(wlang VERSION 0.1.0 LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED True)
+set(RT_SRC "${CMAKE_CURRENT_SOURCE_DIR}/runtime/rtw.s")
+set(RT_OBJ "${CMAKE_CURRENT_BINARY_DIR}/rtw.o")
+set(STD_SRC "${CMAKE_CURRENT_SOURCE_DIR}/std")
+set(STD_DST "${CMAKE_CURRENT_BINARY_DIR}/std")
+
+add_custom_command(
+  OUTPUT ${RT_OBJ}
+  COMMAND ${CMAKE_ASM_COMPILER} ${RT_SRC} -c -o ${RT_OBJ}
+  DEPENDS ${RT_SRC}
+  COMMENT "compiling runtime..."
+)
+
+add_custom_target(wlang_runtime ALL DEPENDS ${RT_OBJ})
+add_custom_target(wlang_std ALL
+  COMMAND ${CMAKE_COMMAND} -E copy_directory ${STD_SRC} ${STD_DST}
+  COMMENT "copying std..."
+)
 
 file(GLOB_RECURSE WLANG_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
 )
 
 add_executable(wl ${WLANG_SOURCES})
+add_dependencies(wl wlang_runtime)
+add_dependencies(wl wlang_std)
 
 target_compile_definitions(wl PRIVATE
   WCOMPILER_VERSION_STR="${PROJECT_VERSION}"

@@ -1,4 +1,5 @@
 #include "parser.h"
+#include <utils/error.h>
 #include <string.h>
 
 struct Decl *declImport(int *i, struct Tokens *tokens, struct Program *program) {
@@ -6,29 +7,54 @@ struct Decl *declImport(int *i, struct Tokens *tokens, struct Program *program) 
   CONSUME(TOKEN_IMPORT);
 
   if (PEEK() == LITERAL_STRING) {
-    decl->decl_Import.local = 1;
-    decl->decl_Import.import_local = CONSUME(LITERAL_STRING).string;
+    decl->decl_import.local = 1;
+    decl->decl_import.import_local = CONSUME(LITERAL_STRING).string;
   }
 
   else {
-    decl->decl_Import.local = 0;
-    decl->decl_Import.import_std.parts_cap = 2;
-    decl->decl_Import.import_std.parts = arena_alloc(program->arena, decl->decl_Import.import_std.parts_cap * sizeof(struct String));
-    decl->decl_Import.import_std.parts[0] = CONSUME(IDENTIFIER).string;
-    decl->decl_Import.import_std.parts_len = 1;
+    decl->decl_import.local = 0;
+    decl->decl_import.import_std.parts_cap = 2;
+    decl->decl_import.import_std.parts = arena_alloc(program->arena, decl->decl_import.import_std.parts_cap * sizeof(struct String));
+    decl->decl_import.import_std.parts[0] = CONSUME(IDENTIFIER).string;
+    decl->decl_import.import_std.parts_len = 1;
 
     while (PEEK() == TOKEN_DOT) {
-      if (decl->decl_Import.import_std.parts_len == decl->decl_Import.import_std.parts_cap) {
-        size_t oldCap = decl->decl_Import.import_std.parts_cap;
-        decl->decl_Import.import_std.parts_cap *= 2;
-        struct String *temp = arena_alloc(program->arena, decl->decl_Import.import_std.parts_cap * sizeof(struct String));
-        memcpy(temp, decl->decl_Import.import_std.parts, oldCap * sizeof(struct String));
-        decl->decl_Import.import_std.parts = temp;
+      if (decl->decl_import.import_std.parts_len == decl->decl_import.import_std.parts_cap) {
+        size_t oldCap = decl->decl_import.import_std.parts_cap;
+        decl->decl_import.import_std.parts_cap *= 2;
+        struct String *temp = arena_alloc(program->arena, decl->decl_import.import_std.parts_cap * sizeof(struct String));
+        memcpy(temp, decl->decl_import.import_std.parts, oldCap * sizeof(struct String));
+        decl->decl_import.import_std.parts = temp;
       }
 
       CONSUME(TOKEN_DOT);
-      decl->decl_Import.import_std.parts[decl->decl_Import.import_std.parts_len++] = CONSUME(IDENTIFIER).string;
+      decl->decl_import.import_std.parts[decl->decl_import.import_std.parts_len++] = CONSUME(IDENTIFIER).string;
     }
+  }
+
+  CONSUME(TOKEN_SEMICOLON);
+  return decl;
+}
+
+struct Decl *declUsing(int *i, struct Tokens *tokens, struct Program *program) {
+  struct Decl *decl = newDecl(i, tokens, program, Decl_Using);
+  CONSUME(TOKEN_USING);
+  decl->decl_using.parts_cap = 2;
+  decl->decl_using.parts = arena_alloc(program->arena, decl->decl_using.parts_cap * sizeof(struct String));
+  decl->decl_using.parts[0] = CONSUME(IDENTIFIER).string;
+  decl->decl_using.parts_len = 1;
+
+  while (PEEK() == TOKEN_DOT) {
+    if (decl->decl_using.parts_len == decl->decl_using.parts_cap) {
+      size_t oldCap = decl->decl_using.parts_cap;
+      decl->decl_using.parts_cap *= 2;
+      struct String *temp = arena_alloc(program->arena, decl->decl_using.parts_cap * sizeof(struct String));
+      memcpy(temp, decl->decl_using.parts, oldCap * sizeof(struct String));
+      decl->decl_using.parts = temp;
+    }
+
+    CONSUME(TOKEN_DOT);
+    decl->decl_using.parts[decl->decl_using.parts_len++] = CONSUME(IDENTIFIER).string;
   }
 
   CONSUME(TOKEN_SEMICOLON);
@@ -42,8 +68,16 @@ struct Decl *declPublic(int *i, struct Tokens *tokens, struct Program *program) 
   return decl;
 }
 
-struct Decl *declVariable(int *i, struct Tokens *tokens, struct Program *program) {
+struct Decl *declPrivate(int *i, struct Tokens *tokens, struct Program *program) {
+  struct Decl *decl = newDecl(i, tokens, program, Decl_Private);
+  CONSUME(TOKEN_PRIVATE);
+  decl->decl_private = parseDecl(i, tokens, program);
+  return decl;
+}
+
+struct Decl *declVariable(int *i, struct Tokens *tokens, struct Program *program, uint8_t is_extern) {
   struct Decl *decl = newDecl(i, tokens, program, Decl_Variable);
+  decl->decl_variable.is_extern = is_extern;
   decl->decl_variable.vars_cap = 2;
   decl->decl_variable.vars = arena_alloc(program->arena, decl->decl_variable.vars_cap * sizeof(struct Var));
 
@@ -74,7 +108,7 @@ struct Decl *declVariable(int *i, struct Tokens *tokens, struct Program *program
       var.type = parseType(i, tokens, program);
     }
 
-    if (PEEK() == TOKEN_ASSIGN) {
+    if (!is_extern && PEEK() == TOKEN_ASSIGN) {
       CONSUME(TOKEN_ASSIGN);
       var.expr = parseExpr(i, tokens, program);
     }
@@ -88,8 +122,9 @@ struct Decl *declVariable(int *i, struct Tokens *tokens, struct Program *program
   return decl;
 }
 
-struct Decl *declFunction(int *i, struct Tokens *tokens, struct Program *program) {
+struct Decl *declFunction(int *i, struct Tokens *tokens, struct Program *program, uint8_t is_extern) {
   struct Decl *decl = newDecl(i, tokens, program, Decl_Function);
+  decl->decl_function.is_extern = is_extern;
   CONSUME(TOKEN_SET);
   decl->decl_function.name = CONSUME(IDENTIFIER).string;
   CONSUME(TOKEN_LPAREN);
@@ -98,7 +133,17 @@ struct Decl *declFunction(int *i, struct Tokens *tokens, struct Program *program
     decl->decl_function.params_cap = 2;
     decl->decl_function.params = arena_alloc(program->arena, decl->decl_function.params_cap * sizeof(struct Param));
 
-    while (1) {
+    while (1) { 
+      if (PEEK() == TOKEN_ELLIPSIS) {
+        if (!is_extern)
+          errorLang(program->filename, decl->line, decl->column, "variadic parameters '...' are only allowed in extern functions");
+        CONSUME(TOKEN_ELLIPSIS);
+        if (PEEK() != TOKEN_RPAREN)
+          errorLang(program->filename, decl->line, decl->column, "'...' must be the last parameter");
+        decl->decl_function.is_variadic = 1;
+        break;
+      }
+
       if (decl->decl_function.params_len == decl->decl_function.params_cap) {
         size_t oldCap = decl->decl_function.params_cap;
         decl->decl_function.params_cap *= 2;
@@ -128,6 +173,11 @@ struct Decl *declFunction(int *i, struct Tokens *tokens, struct Program *program
     CONSUME(TOKEN_COLON);
     decl->decl_function.retType = parseType(i, tokens, program);
   } else decl->decl_function.retType = NULL;
+
+  if (is_extern) {
+    CONSUME(TOKEN_SEMICOLON);
+    return decl;
+  }
 
   decl->decl_function.body = parseStmt(i, tokens, program);
   return decl;
@@ -176,8 +226,8 @@ struct Decl *declEnum(int *i, struct Tokens *tokens, struct Program *program) {
   return decl;
 }
 
-void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program, struct Decl *decl) {
-	if (decl->decl_struct.methods_len == decl->decl_struct.fields_cap) {
+void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program, struct Decl *decl, uint8_t is_private) {
+	if (decl->decl_struct.methods_len == decl->decl_struct.methods_cap) {
 	  size_t oldCap = decl->decl_struct.methods_cap;
 	  decl->decl_struct.methods_cap *= 2;
 	  struct Method *temp = arena_alloc(program->arena, decl->decl_struct.methods_cap * sizeof(struct Method));
@@ -185,6 +235,7 @@ void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program
 	  decl->decl_struct.methods = temp;
 	}
 
+  if (PEEK() == TOKEN_PRIVATE) CONSUME(TOKEN_PRIVATE);
   CONSUME(TOKEN_SET);
 	
 	struct Method method = {
@@ -193,7 +244,8 @@ void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program
 	  .name = CONSUME(IDENTIFIER).string,
 	  .params_cap = 0,
 	  .params = NULL,
-	  .params_len = 0
+	  .params_len = 0,
+    .private = is_private
 	};
 	CONSUME(TOKEN_LPAREN);
 	
@@ -234,29 +286,37 @@ void resolveStructMethods(int *i, struct Tokens *tokens, struct Program *program
 
 	method.body = parseStmt(i, tokens, program);
 	decl->decl_struct.methods[decl->decl_struct.methods_len++] = method;
-  if (PEEK() != TOKEN_RBRACE) resolveStructMethods(i, tokens, program, decl);
+  if (PEEK() != TOKEN_RBRACE) resolveStructMethods(i, tokens, program, decl, PEEK() == TOKEN_PRIVATE);
 }
 
 void resolveStructProperties(int *i, struct Tokens *tokens, struct Program *program, struct Decl *decl) {
+  uint8_t is_private = 0;
+
+  if (PEEK() == TOKEN_PRIVATE) {
+    CONSUME(TOKEN_PRIVATE);
+    is_private = 1;
+  }
+
   if (PEEK() == TOKEN_SET) {
     decl->decl_struct.methods_cap = 2;
     decl->decl_struct.methods = arena_alloc(program->arena, decl->decl_struct.methods_cap * sizeof(struct Method));
-    return resolveStructMethods(i, tokens, program, decl);
+    return resolveStructMethods(i, tokens, program, decl, is_private);
   }
 
 	if (decl->decl_struct.fields_len == decl->decl_struct.fields_cap) {
 	  size_t oldCap = decl->decl_struct.fields_cap;
 	  decl->decl_struct.fields_cap *= 2;
 	  struct Field *temp = arena_alloc(program->arena, decl->decl_struct.fields_cap * sizeof(struct Field));
-	  memcpy(temp, decl->decl_struct.fields, oldCap * sizeof(struct Param));
+	  memcpy(temp, decl->decl_struct.fields, oldCap * sizeof(struct Field));
 	  decl->decl_struct.fields = temp;
-  }
+  } 
 	
 	struct Field field = {
 	  .line = tokens->token[*i].line,
 	  .column = tokens->token[*i].column,
 	  .name = CONSUME(IDENTIFIER).string,
-    .type = NULL
+    .type = NULL,
+    .private = is_private
 	};
 
   CONSUME(TOKEN_COLON);
@@ -286,11 +346,26 @@ struct Decl *declStruct(int *i, struct Tokens *tokens, struct Program *program) 
 
 struct Decl *parseDecl(int *i, struct Tokens *tokens, struct Program *program) {
   if (PEEK() == TOKEN_IMPORT) return declImport(i, tokens, program);
+  else if (PEEK() == TOKEN_USING) return declUsing(i, tokens, program);
   else if (PEEK() == TOKEN_PUBLIC) return declPublic(i, tokens, program);
-  else if (PEEK() == TOKEN_CONST || PEEK() == TOKEN_VAR) return declVariable(i, tokens, program);
-  else if (PEEK() == TOKEN_SET) return declFunction(i, tokens, program);
+  else if (PEEK() == TOKEN_PRIVATE) return declPrivate(i, tokens, program);
+  else if (PEEK() == TOKEN_CONST || PEEK() == TOKEN_VAR) return declVariable(i, tokens, program, 0);
+  else if (PEEK() == TOKEN_SET) return declFunction(i, tokens, program, 0);
   else if (PEEK() == TOKEN_ENUM) return declEnum(i, tokens, program);
   else if (PEEK() == TOKEN_STRUCT) return declStruct(i, tokens, program);
+
+  else if (PEEK() == TOKEN_EXTERN) {
+    CONSUME(TOKEN_EXTERN);
+    if (PEEK() == TOKEN_CONST || PEEK() == TOKEN_VAR) return declVariable(i, tokens, program, 1);
+    else return declFunction(i, tokens, program, 1);
+  }
+
+  else if (PEEK() == TOKEN_AT) {
+    struct Attributes attr = parseAttr(i, tokens, program);
+    struct Decl *decl = parseDecl(i, tokens, program);
+    decl->attr = attr;
+    return decl;
+  }
 
   return NULL;
 }

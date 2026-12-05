@@ -47,11 +47,11 @@ struct Type *typeExprCallback(struct SymbolTable *table, struct Expr *expr) {
 }
 
 struct Type *typeExprStruct(struct SymbolTable *table, struct Expr *expr) { 
-  struct Symbol *type = findSymbol(table->scope, &table->scope->varType->type_named.name);
+  struct Symbol *type = table->scope->varType->type_named.symbol;
 
   for (int i = 0; i < expr->expr_struct.fields_len; i++) {
     struct Field *f1 = &expr->expr_struct.fields[i];
-    struct Symbol *f2 = hashmap_get(type->symbol_struct.items, &f1->name);
+    struct Symbol *f2 = hashmap_get(type->symbol_struct.public, &f1->name);
 
     if (f2 == NULL) {
       errorLang(table->program->filename, f1->line, f1->column, "cannot find name '%.*s'",
@@ -63,13 +63,23 @@ struct Type *typeExprStruct(struct SymbolTable *table, struct Expr *expr) {
     struct Type *value = typeExpr(table, f1->expr);
     table->scope->varType = t;
 
-    if (!cmpTT(table, value, f2->type) && !canImplicitConvert(table, value, f2->type)) {
+    if (!cmpTT(value, f2->type) && !canImplicitConvert(value, f2->type)) {
       struct String t1 = getType(value, table->program->arena);
       struct String t2 = getType(f2->type, table->program->arena);
       errorLang(table->program->filename, f1->line, f1->column, "type '%.*s' is not assignable to type '%.*s'",
           t1.length, t1.start, t2.length, t2.start);
     }
-    f1->expr->type = f2->type;
+
+    if (!cmpTT(value, f2->type)) {
+      struct Expr *exp = arena_alloc(table->program->arena, sizeof(struct Expr));
+      exp->kind = Expr_Cast;
+      exp->type = f2->type;
+      exp->line = f1->line;
+      exp->column = f1->column;
+      exp->expr_cast.value = f1->expr;
+      exp->expr_cast.type = f2->type;
+      f1->expr = exp;
+    }
   }
 
   expr->type = table->scope->varType;
@@ -92,9 +102,7 @@ struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr) {
     type->type_array.base = table->scope->varType->type_array.base;
     if (table->scope->varType->type_array.expr != NULL) {
       type->type_array.expr = table->scope->varType->type_array.expr;
-      type->type_array.expr_resolved = resolveSizeArray(table->scope->varType->type_array.expr);
-      if (type->type_array.expr_resolved < 0)
-        errorLang(table->program->filename, expr->line, expr->column, "declared as an array with a negative size");
+      type->type_array.expr_resolved = resolveSizeArray(table->program->filename, table->scope->varType->type_array.expr);
     } else type->type_array.expr_resolved = expr->expr_array.exprs_len;
   }
 
@@ -102,17 +110,22 @@ struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr) {
       type->type_array.expr_resolved < expr->expr_array.exprs_len)
     errorLang(table->program->filename, expr->line, expr->column, "excess elements in array");
 
+  struct Type *prev = table->scope->varType;
   for (int i = 0; i < expr->expr_array.exprs_len; i++) {
     table->scope->varType = type->type_array.base;
     struct Type *value = typeExpr(table, expr->expr_array.exprs[i]);
 
-    if (!cmpTT(table, value, type->type_array.base) && !canImplicitConvert(table, value, type->type_array.base)) {
+    if (!cmpTT(value, type->type_array.base) && !canImplicitConvert(value, type->type_array.base)) {
       struct String s1 = getType(value, table->program->arena);
       struct String s2 = getType(type->type_array.base, table->program->arena);
       errorLang(table->program->filename, expr->line, expr->column, "type '%.*s' is not assignable to type '%.*s'",
           s1.length, s1.start, s2.length, s2.start);
     }
+
+    if (i == 0 && prev->kind != Type_Auto && type->type_array.base->kind == Type_Array)
+      type->type_array.base = value;
   }
+  table->scope->varType = prev;
 
   expr->type = type;
   return type;
@@ -120,34 +133,28 @@ struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr) {
 
 struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
   if (expr->expr_literal.kind == LITERAL_INTEGER) {
-    if (isByte(expr->expr_literal.literal.numInt))
-      expr->type = typePrimitive(table, Primitive_Byte);
-
-    else if (isShort(expr->expr_literal.literal.numInt))
-      expr->type = typePrimitive(table, Primitive_Short);
-
-    else if (isInt(expr->expr_literal.literal.numInt))
-      expr->type = typePrimitive(table, Primitive_Integer);
-
-    else if (isLong(expr->expr_literal.literal.numInt))
+    if (expr->expr_literal.literal.numInt > 2147483647LL || expr->expr_literal.literal.numInt < -2147483648LL)
       expr->type = typePrimitive(table, Primitive_Long);
+    else expr->type = typePrimitive(table, Primitive_Integer);
+    expr->type->type_primitive.is_constant = 1;
+    return expr->type;
+  }
 
+  if (expr->expr_literal.kind == LITERAL_LONG) {
+    expr->type = typePrimitive(table, Primitive_Long);
     return expr->type;
   }
 
   else if (expr->expr_literal.kind == LITERAL_UINTEGER) {
-    if (isUbyte(expr->expr_literal.literal.numUint))
-      expr->type = typePrimitive(table, Primitive_Ubyte);
-
-    else if (isUshort(expr->expr_literal.literal.numUint))
-      expr->type = typePrimitive(table, Primitive_Ushort);
-
-    else if (isUint(expr->expr_literal.literal.numUint))
-      expr->type = typePrimitive(table, Primitive_Uinteger);
-
-    else if (isUlong(expr->expr_literal.literal.numUint))
+    if (expr->expr_literal.literal.numUint > 4294967295ULL)
       expr->type = typePrimitive(table, Primitive_Ulong);
+    else expr->type = typePrimitive(table, Primitive_Uinteger);
+    expr->type->type_primitive.is_constant = 1;
+    return expr->type;
+  }
 
+  else if (expr->expr_literal.kind == LITERAL_ULONG) {
+    expr->type = typePrimitive(table, Primitive_Ulong);
     return expr->type;
   }
 
@@ -176,7 +183,7 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
       return expr->type;
     }
 
-    if (table->scope->varType->kind != Type_Array && table->scope->varType->kind != Type_Auto) {
+    if (table->scope->varType->kind != Type_Array && table->scope->varType->kind != Type_Auto && table->scope->varType->kind != Type_Slice) {
       type->kind = Type_Pointer;
       type->type_pointer.base = typePrimitive(table, Primitive_Char);
       expr->type = type;
@@ -184,6 +191,7 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
     }
 
     type->kind = Type_Array;
+    type->type_array.is_string = 1;
 
     if (table->scope->varType->kind == Type_Auto) {
       struct Type *typebase = arena_alloc(table->program->arena, sizeof(struct Type));
@@ -195,9 +203,7 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
       type->type_array.base = table->scope->varType->type_array.base;
       if (table->scope->varType->type_array.expr != NULL) {
         type->type_array.expr = table->scope->varType->type_array.expr;
-        type->type_array.expr_resolved = resolveSizeArray(table->scope->varType->type_array.expr);
-        if (type->type_array.expr_resolved < 0)
-          errorLang(table->program->filename, expr->line, expr->column, "declared as an array with a negative size");
+        type->type_array.expr_resolved = resolveSizeArray(table->program->filename, table->scope->varType->type_array.expr);
       } else type->type_array.expr_resolved = expr->expr_literal.literal.string.length + 1;
     }
 
@@ -217,14 +223,39 @@ struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {
   }
 }
 
+struct Type *typeExprTemplate(struct SymbolTable *table, struct Expr *expr) {
+  for (int i = 0; i < expr->expr_template.parts_len; i++)
+    typeExpr(table, expr->expr_template.parts[i]);
+
+  struct Type *type = arena_alloc(table->program->arena, sizeof(struct Type));
+  type->kind = Type_Slice;
+  type->type_slice = typePrimitive(table, Primitive_Char);
+
+  expr->type = type;
+  return expr->type;
+}
+
 struct Type *typeExprThis(struct SymbolTable *table, struct Expr *expr) {
-  struct Symbol *member = hashmap_get(table->scope->currentStruct->symbol_struct.items, &expr->expr_this.str);
+  if (expr->expr_this.str.start == NULL) {
+    expr->type = expr->expr_this.symbol->type;
+    return expr->type;
+  }
+
+  struct Symbol *member = hashmap_get(table->scope->currentStruct->symbol_struct.public, &expr->expr_this.str);
+  if (member == NULL) member = hashmap_get(table->scope->currentStruct->symbol_struct.private, &expr->expr_this.str);
+
   expr->type = member->type;
   return member->type;
 }
 
 struct Type *typeExprIdentifier(struct SymbolTable *table, struct Expr *expr) {
-  struct Symbol *symbol = findSymbol(table->scope, &expr->expr_identifier.name);
+  struct Symbol *symbol = expr->kind == Expr_Namespace ? expr->expr_namespace.symbol : expr->expr_identifier.symbol;
   expr->type = symbol->type;
   return symbol->type;
+}
+
+struct Type *typeExprSizeof(struct SymbolTable *table, struct Expr *expr) {
+  resolveType(table, &expr->expr_sizeof);
+  expr->type = typePrimitive(table, Primitive_Ulong);
+  return expr->type;
 }

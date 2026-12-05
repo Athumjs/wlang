@@ -42,9 +42,9 @@
   X(OPCODE_UI2FP, "ui2fp") \
   X(OPCODE_SI2FP, "si2fp") \
   X(OPCODE_PTR2INT, "ptr2int") \
-  X(OPCODE_INT2PTR, "int2ptr") \
+  X(OPCODE_SI2PTR, "si2ptr") \
+  X(OPCODE_UI2PTR, "ui2ptr") \
   X(OPCODE_GEP, "gep") \
-  X(OPCODE_MEMCPY, "memcpy") \
   X(OPCODE_RET, "ret")
 
 #define IRTYPES \
@@ -65,10 +65,10 @@ enum IRTypes {
 };
 
 enum IRTypeKind {
+  IRTYPEK_NULL,
   IRTYPEK_ARRAY,
   IRTYPEK_STRUCT,
-  IRTYPEK_OTHER,
-  IRTYPEK_NULL
+  IRTYPEK_OTHER
 };
 
 struct IRType {
@@ -85,9 +85,15 @@ struct IRType {
     struct {
       struct IRType *types;
       size_t types_len;
+      size_t *offsets;
+      size_t alignment;
+      size_t size;
     } struct_;
   };
 };
+
+#define IRTYPE_NULL (struct IRType){ IRTYPEK_NULL }
+#define IRTYPE_PTR (struct IRType){ .kind = IRTYPEK_OTHER, .other = IRTYPE_ptr }
 
 enum IRCMPKind {
   CMP_INT,
@@ -129,11 +135,14 @@ struct IRPhi {
 
 enum IRValueKind {
   Value_Int,
+  Value_Long,
   Value_Char,
   Value_UInt,
+  Value_ULong,
   Value_Float,
   Value_Double,
-  Value_String
+  Value_String,
+  Value_Array
 };
 
 struct IRValue {
@@ -145,6 +154,11 @@ struct IRValue {
     float f;
     double d;
     struct String *s;
+
+    struct {
+      struct IRValue *elems;
+      size_t elems_len;
+    } a;
   };
 };
 
@@ -152,6 +166,7 @@ struct IRCall {
   struct IROperand *args;
   size_t args_len;
   struct IROperand *operand;
+  uint8_t is_extern;
 };
 
 enum IROperandKind {
@@ -168,6 +183,7 @@ enum IROperandKind {
 
 struct IROperand {
   enum IROperandKind kind;
+  struct IRType op_type;
 
   union {
     int64_t ref;
@@ -189,6 +205,7 @@ enum IROpcode {
 struct IRInstruction {
   enum IROpcode opcode;
   struct IRType type;
+  struct IRType elem_type;
   int64_t vl;
   struct IROperand *operands;
   size_t operands_len;
@@ -204,6 +221,16 @@ struct IRBasicBlock {
   struct IRBasicBlock **prevs;
   size_t prevs_len;
   size_t prevs_cap;
+
+  struct IRImcompletePhi {
+    struct String *name;
+    struct IRType type;
+    int64_t index;
+  } *imcomplete_phis;
+  size_t imcomplete_phis_len;
+  size_t imcomplete_phis_cap;
+
+  uint8_t sealed;
   int64_t *reg;
 };
 
@@ -220,21 +247,26 @@ struct IRLoopContext {
 
 struct IRFunction {
   struct String *name;
-  struct IRBasicBlock *blocks;
+  struct IRBasicBlock **blocks;
   size_t blocks_len;
   size_t blocks_cap;
   struct IRParameter *params;
   size_t params_len;
   int64_t reg;
   struct Hashmap *ssa;
-  struct Symbol **defs;
-  size_t defs_len;
-  size_t defs_cap;
   struct IRLoopContext *loop;
+  uint8_t public;
+  int64_t sret_vl;
 };
 
 struct IRGlobal {
-  int64_t vl;
+  struct String *name;
   struct IRType type;
   struct IROperand value;
+  uint8_t public;
+  uint8_t is_extern;
 };
+
+size_t sizeOf(struct IRType *type);
+size_t alignOf(struct IRType *type);
+struct IRInstruction *getInst(struct IRFunction *func, int64_t vl);
