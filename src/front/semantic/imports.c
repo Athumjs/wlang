@@ -10,6 +10,11 @@
 
 char *resolvePath(struct Program *program, struct String import) {
   char *last = strrchr(program->filename, '/');
+  if (last == NULL) {
+    char *path = arena_alloc(program->arena, import.length + 3);
+    sprintf(path, "%.*s.w", import.length, import.start);
+    return path;
+  }
   int len = last - program->filename + 1;
   char *path = arena_alloc(program->arena, len + import.length + 3);
   memcpy(path, program->filename, len);
