@@ -1,12 +1,11 @@
 import std.io;
-import std.fs;
 using std.io;
-using std.fs;
 
 set main() {
-  if (exists("a.txt"))
-    printl("existe");
-  else printl("n existe");
-  remove("a.txt");
+  var arr = [10, 20, 30, 40, 50];
+
+  for (var i = 0; i < 5; i++)
+    print($"{arr[i]}");
+
   return 0;
 }
