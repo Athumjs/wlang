@@ -113,6 +113,111 @@ struct IRExpr irAssign(struct Expr *expr, struct MIRContext *ctx) {
   return (struct IRExpr){0};
 }
 
+struct IRExpr getRegister(struct IRExpr *irexpr, struct IRBasicBlock *block, struct MIRContext *ctx) {
+  if (irexpr->operand.kind == Operand_Register)
+    return *irexpr;
+
+  struct IRInstruction *inst = newInst(OPCODE_CONST, NULL, 1, 1, block, ctx);
+  inst->type = irexpr->operand.op_type;
+  inst->operands[inst->operands_len++] = irexpr->operand;
+
+  return (struct IRExpr){
+    .block = block,
+    .operand = (struct IROperand){
+      .kind = Operand_Register,
+      .op_type = irexpr->operand.op_type,
+      .ref = inst->vl
+    }
+  };
+}
+
+struct IRExpr irTernary(struct Expr *expr, struct MIRContext *ctx) {
+  struct IRExpr expr_c = irExpr(expr->expr_ternary.condition, ctx);
+  ctx->block = expr_c.block;
+
+  int64_t vl = -1;
+
+  if (expr->type->kind == Type_Named || expr->type->kind == Type_Slice) {
+    struct IRInstruction *inst = newInst(OPCODE_ALLOCA, NULL, 1, 0, ctx->block, ctx);
+    inst->elem_type = resolveTypeIR(ctx->module, expr->type, ctx->arena);
+    vl = inst->vl;
+  }
+
+  struct IRInstruction *inst = newInst(OPCODE_BR, NULL, 0, 3, ctx->block, ctx);
+  inst->operands[inst->operands_len++] = expr_c.operand;
+
+  int64_t tBlock = newBlock(ctx->func, ctx->arena);
+  int64_t fBlock = newBlock(ctx->func, ctx->arena);
+  int64_t mBlock = newBlock(ctx->func, ctx->arena);
+
+  addOperandRef(1, tBlock, IRTYPE_NULL, inst);
+  addOperandRef(1, fBlock, IRTYPE_NULL, inst);
+
+  struct IRBasicBlock *trueBlock = ctx->func->blocks[tBlock];
+  struct IRBasicBlock *falseBlock = ctx->func->blocks[fBlock];
+  struct IRBasicBlock *mergeBlock = ctx->func->blocks[mBlock];
+
+  addPrevBlock(ctx->block, trueBlock, ctx->arena);
+  addPrevBlock(ctx->block, falseBlock, ctx->arena);
+  sealBlock(ctx->func->ssa, trueBlock, ctx->arena);
+  sealBlock(ctx->func->ssa, falseBlock, ctx->arena);
+
+  ctx->block = trueBlock;
+  struct IRExpr expr_l = irExpr(expr->expr_ternary.left, ctx);
+  trueBlock = expr_l.block;
+
+  ctx->block = falseBlock;
+  struct IRExpr expr_r = irExpr(expr->expr_ternary.right, ctx);
+  falseBlock = expr_r.block;
+  ctx->block = expr_c.block;
+  ctx->block->term = 1;
+
+  if (vl != -1) {
+    struct IRType type = resolveTypeIR(ctx->module, expr->type, ctx->arena);
+    ctx->block = trueBlock;
+    emitCopyAggregate(&expr_l.operand, vl, &type, ctx);
+    ctx->block = falseBlock;
+    emitCopyAggregate(&expr_r.operand, vl, &type, ctx);
+    ctx->block = expr_c.block;
+  } else {
+    expr_l = getRegister(&expr_l, trueBlock, ctx);
+    expr_r = getRegister(&expr_r, falseBlock, ctx);
+  }
+
+  if (!trueBlock->term) {
+    struct IRInstruction *jmp = newInst(OPCODE_JMP, NULL, 0, 1, ctx->func->blocks[trueBlock->index], ctx);
+    addOperandRef(1, mBlock, IRTYPE_NULL, jmp);
+    trueBlock->term = 1;
+  }
+
+  if (!falseBlock->term) {
+    struct IRInstruction *jmp = newInst(OPCODE_JMP, NULL, 0, 1, ctx->func->blocks[falseBlock->index], ctx);
+    addOperandRef(1, mBlock, IRTYPE_NULL, jmp);
+    falseBlock->term = 1;
+  }
+
+  addPrevBlock(trueBlock, mergeBlock, ctx->arena);
+  addPrevBlock(falseBlock, mergeBlock, ctx->arena);
+  sealBlock(ctx->func->ssa, mergeBlock, ctx->arena);
+
+  if (vl == -1) {
+    struct IRInstruction *phi = newInst(OPCODE_PHI, expr->type, 1, mergeBlock->prevs_len, mergeBlock, ctx);
+    addOperandPhi(expr_l.operand.ref, expr_l.operand.op_type, expr_l.block, phi);
+    addOperandPhi(expr_r.operand.ref, expr_r.operand.op_type, expr_r.block, phi);
+    vl = phi->vl;
+  }
+
+  ctx->block = mergeBlock;
+  return (struct IRExpr){
+    .block = mergeBlock,
+    .operand = (struct IROperand){
+      .kind = Operand_Register,
+      .op_type = resolveTypeIR(ctx->module, expr->type, ctx->arena),
+      .ref = vl
+    }
+  };
+}
+
 struct IRExpr irLogical(struct Expr *expr, struct MIRContext *ctx) {
   struct IRExpr irexpr = {0};
   struct IRExpr expr_l = irExpr(expr->expr_binary.left, ctx);

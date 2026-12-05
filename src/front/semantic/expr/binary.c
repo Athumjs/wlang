@@ -25,6 +25,13 @@ struct Symbol *resolveExprAssign(struct SymbolTable *table, struct Expr *expr) {
   return NULL;
 }
 
+struct Symbol *resolveExprTernary(struct SymbolTable *table, struct Expr *expr) {
+  resolveExpr(table, expr->expr_ternary.condition);
+  resolveExpr(table, expr->expr_ternary.left);
+  resolveExpr(table, expr->expr_ternary.right);
+  return NULL;
+}
+
 struct Symbol *resolveExprLogical(struct SymbolTable *table, struct Expr *expr) {
   resolveExpr(table, expr->expr_binary.left);
   resolveExpr(table, expr->expr_binary.right);

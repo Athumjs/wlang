@@ -54,6 +54,7 @@ struct String getName(struct String *str, int block_index, struct Arena *arena);
 struct IRValue irNumber(struct Expr *expr);
 struct IRValue irValueGlobal(struct Expr *expr, struct Arena *arena);
 void buildSlice(struct IROperand *operand, struct Type *type, struct MIRContext *ctx);
+void emitCopyAggregate(struct IROperand *operand, int64_t vl, struct IRType *type, struct MIRContext *ctx);
 
 // print.c
 void showIR(struct IRModule *ir);

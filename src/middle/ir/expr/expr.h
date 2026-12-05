@@ -4,6 +4,7 @@
 
 // binary.c
 struct IRExpr irAssign(struct Expr *expr, struct MIRContext *ctx);
+struct IRExpr irTernary(struct Expr *expr, struct MIRContext *ctx);
 struct IRExpr irLogical(struct Expr *expr, struct MIRContext *ctx);
 struct IRExpr irCompare(struct Expr *expr, struct MIRContext *ctx);
 struct IRExpr irBinary(struct Expr *expr, struct MIRContext *ctx);

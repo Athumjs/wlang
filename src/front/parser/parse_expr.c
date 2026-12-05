@@ -566,8 +566,24 @@ struct Expr *exprLogicalOR(int *i, struct Tokens *tokens, struct Program *progra
   return expr;
 }
 
-struct Expr *exprAssign(int *i, struct Tokens *tokens, struct Program *program) {
+struct Expr *exprTernary(int *i, struct Tokens *tokens, struct Program *program) {
   struct Expr *expr = exprLogicalOR(i, tokens, program);
+
+  if (PEEK() == TOKEN_QUESTION) {
+    struct Expr *temp = newExpr(i, tokens, program, Expr_Ternary);
+    temp->expr_ternary.condition = expr;
+    CONSUME(TOKEN_QUESTION);
+    temp->expr_ternary.left = exprTernary(i, tokens, program);
+    CONSUME(TOKEN_COLON);
+    temp->expr_ternary.right = exprTernary(i, tokens, program);
+    expr = temp;
+  }
+
+  return expr;
+}
+
+struct Expr *exprAssign(int *i, struct Tokens *tokens, struct Program *program) {
+  struct Expr *expr = exprTernary(i, tokens, program);
 
   if (PEEK() == TOKEN_ASSIGN
 #define X(name, str) || PEEK() == name

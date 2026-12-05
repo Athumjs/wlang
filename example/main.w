@@ -7,10 +7,14 @@ struct Person {
 }
 
 set main() {
-    var person: Person = {
-        name: "Carlos",
-        age: 39
-    };
-    printl($"Hello, {person.name}!\nYou are {person.age} years old");
-    return 0;
+  var x = true;
+  var person: Person = x ? {
+    name: "Kaio",
+    age: 19
+  } : {
+    name: "Carlos",
+    age: 39
+  };
+  printl($"Hello, {person.name}!\nYou are {person.age} years old");
+  return 0;
 }

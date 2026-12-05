@@ -2,6 +2,7 @@
 
 struct Type *typeExpr(struct SymbolTable *table, struct Expr *expr) {
   if (expr->kind == Expr_Assign) return typeExprAssign(table, expr);
+  else if (expr->kind == Expr_Ternary) return typeExprTernary(table, expr);
   else if (expr->kind == Expr_Logical) return typeExprLogical(table, expr);
   else if (expr->kind == Expr_Compare) return typeExprCompare(table, expr);
   else if (expr->kind == Expr_Binary) return typeExprBinary(table, expr);

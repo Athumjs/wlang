@@ -35,6 +35,29 @@ struct Type *typeExprAssign(struct SymbolTable *table, struct Expr *expr) {
   return left;
 }
 
+struct Type *typeExprTernary(struct SymbolTable *table, struct Expr *expr) {
+  struct Type *condition = typeExpr(table, expr->expr_ternary.condition);
+
+  if (!isBoolean(condition)) {
+    struct String t = getType(condition, table->program->arena);
+    errorLang(table->program->filename, expr->line, expr->column, "operator '?' expected condition of type 'boolean', got '%.*s'",
+         t.length, t.start);
+  }
+
+  struct Type *left = typeExpr(table, expr->expr_ternary.left);
+  struct Type *right = typeExpr(table, expr->expr_ternary.right);
+
+  if (!canImplicitConvert(left, right) && !canImplicitConvert(right, left)) {
+    struct String s1 = getType(left, table->program->arena);
+    struct String s2 = getType(right, table->program->arena);
+    errorLang(table->program->filename, expr->line, expr->column, "operator '%s' cannot be applied to types '%.*s' and '%.*s'",
+        tk_names[expr->expr_binary.op], s1.length, s1.start, s2.length, s2.start);
+  }
+
+  expr->type = left;
+  return expr->type;
+}
+
 struct Type *typeExprLogical(struct SymbolTable *table, struct Expr *expr) {
   struct Type *left = typeExpr(table, expr->expr_binary.left);
   struct Type *right = typeExpr(table, expr->expr_binary.right);

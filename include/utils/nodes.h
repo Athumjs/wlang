@@ -70,6 +70,7 @@ struct Item {
 
 enum ExprKind {
   Expr_Assign,
+  Expr_Ternary,
   Expr_Logical,
   Expr_Compare,
   Expr_Binary,
@@ -101,6 +102,12 @@ struct Expr {
       enum TokenType op;
       struct Expr *right;
     } expr_binary;
+
+    struct {
+      struct Expr *condition;
+      struct Expr *left;
+      struct Expr *right;
+    } expr_ternary;
 
     struct {
       struct Expr *value;
