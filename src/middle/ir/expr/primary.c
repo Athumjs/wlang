@@ -341,7 +341,7 @@ struct IRExpr irTemplate(struct Expr *expr, struct MIRContext *ctx) {
       generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_bool", args, ctx);
     }
 
-    else if (isSignedInteger(part->type)) {
+    else if (isSignedInteger(part->type) || part->type->kind == Type_Enum) {
       struct IROperand *args = arena_alloc(ctx->arena, sizeof(struct IROperand));
       *args = part_e.operand;
       generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_int", args, ctx);

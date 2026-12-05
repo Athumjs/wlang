@@ -1,11 +1,13 @@
 import std.io;
 using std.io;
 
+enum Color {
+  Red = 1000,
+  Green,
+  Blue
+};
+
 set main() {
-  var arr = [10, 20, 30, 40, 50];
-
-  for (var i = 0; i < 5; i++)
-    print($"{arr[i]}");
-
+  print($"{Color.Green}");
   return 0;
 }
