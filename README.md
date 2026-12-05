@@ -20,13 +20,26 @@ It was designed to be efficient, fast, and independent, capable of doing everyth
 + GCC or Clang.
 + GNU Binutils `as` & `ld`.
 
-### Building
+### Option 1: Pre-built Release (Recommended)
+
+Download the latest archive from the [Releases](https://github.com/Athumjs/wlang/releases) page, extract it, and run the installer:
+
+```bash
+tar -xzf wlang-v0.1.0-linux-x86_64.tar.gz
+cd wlang-v0.1.0-linux-x86_64
+./scripts/install.sh
+```
+
+> By default, `install.sh` installs `wl` to `~/.local/bin` and the standard library/runtime to `~/.local/lib/wlang`. Make sure `~/.local/bin` is in your `PATH`.
+
+### Option 2: Building from Source
 
 ```bash
 git clone https://github.com/athumjs/wlang
 cd wlang
-cmake -B build
+cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
+cmake --install build --prefix ~/.local
 ```
 
 ### Quick Start

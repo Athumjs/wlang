@@ -67,7 +67,7 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       break;
 
     case 'v':
-      printf("Compiler: v%s\n", WCOMPILER_VERSION_STR);
+      printf("Compiler: v%s (using %s)\n", WCOMPILER_VERSION_STR, WLANG_VERSION_STR);
       exit(0);
       break; 
 
@@ -104,7 +104,7 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
           args->show_lir = 1;
         else {
           free(show_arg);
-          errorGeneric("invalid argument for --emit. choose 'mir' or 'lir'.");
+          errorGeneric("invalid argument for --show. choose 'mir' or 'lir'.");
         }
 
         tokens_len++;

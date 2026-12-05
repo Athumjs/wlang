@@ -1,4 +1,5 @@
 #include "semantic.h"
+#include <stdio.h>
 #include <utils/error.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,10 +53,10 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
     };
     char exec_path[PATH_MAX];
     get_std_path(exec_path);
-    path = arena_alloc(table->program->arena, strlen(exec_path) + len + 2);
-    strcpy(path, exec_path);
-    strcat(path, buffer);
-    strcat(path, ".w");
+    path = arena_alloc(table->program->arena, strlen(exec_path) + len + 32);
+    sprintf(path, "%s%s.w", exec_path, buffer);
+    if (access(path, F_OK) != 0)
+      sprintf(path, "%s../lib/wlang/%s.w", exec_path, buffer);
   } else path = resolvePath(table->program, decl->decl_import.import_local);
   
   struct Module *module = hashmap_get(modules->exports, target);

@@ -3,6 +3,9 @@ project(wlang VERSION 0.1.0 LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED True)
+
+option(ENABLE_ASAN "Enable AddressSanitizer for debugging" OFF)
+
 set(RT_SRC "${CMAKE_CURRENT_SOURCE_DIR}/runtime/rtw.s")
 set(RT_OBJ "${CMAKE_CURRENT_BINARY_DIR}/rtw.o")
 set(STD_SRC "${CMAKE_CURRENT_SOURCE_DIR}/std")
@@ -31,10 +34,13 @@ add_dependencies(wl wlang_std)
 
 target_compile_definitions(wl PRIVATE
   WCOMPILER_VERSION_STR="${PROJECT_VERSION}"
+  WLANG_VERSION_STR="W26"
 )
 
-target_compile_options(wl PRIVATE -fsanitize=address -g)
-target_link_options(wl PRIVATE -fsanitize=address)
+if(ENABLE_ASAN)
+  target_compile_options(wl PRIVATE -fsanitize=address -g)
+  target_link_options(wl PRIVATE -fsanitize=address)
+endif()
 
 target_include_directories(wl
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -42,3 +48,7 @@ target_include_directories(wl
 )
 
 target_link_libraries(wl PRIVATE m)
+
+install(TARGETS wl RUNTIME DESTINATION bin)
+install(FILES ${RT_OBJ} DESTINATION lib/wlang)
+install(DIRECTORY ${STD_SRC} DESTINATION lib/wlang)
