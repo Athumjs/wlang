@@ -44,13 +44,13 @@ void typeVar(struct SymbolTable *table, struct Decl *decl) {
       }
 
       if (var->type->kind == Type_Array) {
-        struct Symbol *lvalue = findSymbol(table->scope, &var->name);
+        struct Symbol *lvalue = var->symbol;
         lvalue->type = ret;
         var->type = ret;
       }
     } else if (var->type->kind == Type_Array) {
       var->type->type_array.expr_resolved = resolveSizeArray(table->program->filename, var->type->type_array.expr);
-      struct Symbol *lvalue = findSymbol(table->scope, &var->name);
+      struct Symbol *lvalue = var->symbol;
       lvalue->type = var->type;
     }
 
