@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(wlang VERSION 0.1.0 LANGUAGES C ASM)
+project(wlang VERSION 0.1.2 LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED True)

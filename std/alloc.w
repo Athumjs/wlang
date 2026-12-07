@@ -1,3 +1,4 @@
+@no_mangle
 extern set syscall_(num: long, ...): *auto;
 
 import std.mem;

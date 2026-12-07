@@ -43,8 +43,7 @@ char *get_runtime_path(uint8_t use_libc) {
   return path;
 }
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
   struct Arena arena;
   arena.current = arenaBlock_create(4096);
   struct Args *args = resolveArgs(argc, argv, &arena);
@@ -60,7 +59,7 @@ int main(int argc, char **argv)
 
   strcpy(modules.folder_name, "/tmp/wl-XXXXXX");
   mkdtemp(modules.folder_name);
-  load_module(&modules, &arena, args->input_file, !args->no_entry);
+  load_module(&modules, &arena, args->input_file, 1, !args->no_entry);
 
   if (args->only_asm) {
     for (int i = 0; i < modules.objs_len; i++) {
@@ -84,15 +83,23 @@ int main(int argc, char **argv)
         free(command);
       }
     } else {
-      char *path = get_runtime_path(args->use_libc);
+      char *path = NULL;
+      if (!args->no_runtime)
+        path = get_runtime_path(0);
+
       char libc_end[1024] = "";
       if (args->use_libc) {
-        char crtn[512];
-        find_gcc_file("crtn.o", crtn, 512);
-        snprintf(libc_end, 1024, "-lc %s --dynamic-linker /usr/lib/ld-linux-x86-64.so.2", crtn);
+        if (args->no_runtime) {
+          snprintf(libc_end, 1024, "-lc --dynamic-linker /usr/lib/ld-linux-x86-64.so.2");
+        } else {
+          char crtn[512];
+          find_gcc_file("crtn.o", crtn, 512);
+          snprintf(libc_end, 1024, "-lc %s --dynamic-linker /usr/lib/ld-linux-x86-64.so.2", crtn);
+        }
       }
 
-      int len = strlen("ld -s -o ") + strlen(path) + strlen(args->output_file) + strlen(libc_end) + 4;
+      const char *rt_str = path ? path : "";
+      int len = strlen("ld -s -o ") + strlen(rt_str) + strlen(args->output_file) + strlen(libc_end) + 4;
       for (int i = 0; i < modules.objs_len; i++)
         len += strlen(modules.objs[i]) + 1;
 
@@ -106,7 +113,7 @@ int main(int argc, char **argv)
         len += strlen(args->libs[i]) + 3;
 
       char *command = malloc(len);
-      snprintf(command, len, "ld -s -o %s %s ", args->output_file, path);
+      snprintf(command, len, "ld -s -o %s %s ", args->output_file, rt_str);
 
       for (int i = 0; i < modules.objs_len; i++) {
         strcat(command, modules.objs[i]);
@@ -134,7 +141,7 @@ int main(int argc, char **argv)
       strcat(command, libc_end);
       system(command);
       free(command);
-      free(path);
+      if (path) free(path);
     } 
   }
 
@@ -149,6 +156,7 @@ int main(int argc, char **argv)
   free(modules.folder_name);
   free(args->libs);
   free(args->libs_path);
+  free(args->include_paths);
   arena_destroy(&arena);
   return 0;
 }

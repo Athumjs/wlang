@@ -1,10 +1,11 @@
 #include "back/backs.h"
+#include <linux/limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <utils/error.h>
 #include <stdio.h>
 
-struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *path, uint8_t main_file) {
+struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *path, uint8_t is_main_file, uint8_t required_main) {
   FILE *file = fopen(path, "r");
   if (file == NULL) errorGeneric("'%s' no such file or directory", path);
 
@@ -41,15 +42,32 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
   table.loop = 0;
   table.modules = modules;
 
+  char main_resolved[PATH_MAX];
+  char *abs_path = realpath(path, main_resolved);
+  if (abs_path != NULL) {
+    size_t abs_len = strlen(abs_path);
+    char *cache_str = arena_alloc(arena, abs_len + 1);
+    memcpy(cache_str, abs_path, abs_len + 1);
+
+    struct String *cache_key = arena_alloc(arena, sizeof(struct String));
+    *cache_key = (struct String){ .start = cache_str, .length = abs_len };
+
+    if (hashmap_get(modules->exports, cache_key) == NULL) {
+      struct Module *mod = arena_alloc(arena, sizeof(struct Module));
+      mod->exports = table.exports;
+      hashmap_set(modules->exports, cache_key, mod, arena);
+    }
+  }
+
   struct IRModule ir = {0};
   int len = strlen(path);
   ir.name = arena_alloc(arena, len + 1);
   memcpy(ir.name, path, len + 1);
-  for (int i = 0; ir.name[i] != '\0'; i++)
-    if (ir.name[i] == '/') ir.name[i] = '_';
   char *last_dot = strrchr(ir.name, '.');
   if (last_dot != NULL)
     *last_dot = '\0';
+  for (int i = 0; ir.name[i] != '\0'; i++)
+    if (ir.name[i] == '.' || ir.name[i] == '/' || ir.name[i] == '-') ir.name[i] = '_';
   ir.globals_cap = 4;
   ir.globals = arena_alloc(arena, ir.globals_cap * sizeof(struct IRGlobal));
   ir.globals_len = 0;
@@ -59,9 +77,11 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
 
   lexer(path, code, &tokens, arena);
   parser(&tokens, &program);
-  semantic(&table, main_file);
+  semantic(&table, required_main);
+  if (!is_main_file && (modules->args->only_asm || modules->args->only_obj))
+    return table.exports;
   loweringAST(&program, &ir, modules->args->show_mir);
-  char *obj_name = backs(&ir, &program, modules->folder_name, modules->args->only_asm, modules->args->show_lir, main_file);
+  char *obj_name = backs(&ir, &program, modules->folder_name, modules->args->only_asm, modules->args->show_lir, required_main);
 
   if (modules->objs_len == modules->objs_cap) {
     modules->objs_cap *= 2;

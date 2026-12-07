@@ -170,7 +170,7 @@ struct Symbol *resolveExprTemplate(struct SymbolTable *table, struct Expr *expr)
       module = arena_alloc(table->program->arena, sizeof(struct Module));
       module->exports = table->exports;
       hashmap_set(table->modules->exports, &target, module, table->program->arena);
-      module->exports = load_module(table->modules, table->program->arena, path, 0);
+      module->exports = load_module(table->modules, table->program->arena, path, 0, 0);
     }
 
     symbol = hashmap_get(module->exports, &name);
@@ -186,7 +186,7 @@ struct Symbol *resolveExprIdentifier(struct SymbolTable *table, struct Expr *exp
   struct Symbol *symbol = findSymbol(table->scope, &expr->expr_identifier.name);
   expr->expr_identifier.symbol = symbol;
 
-  if (symbol == NULL || (symbol->kind == Symbol_Variable && (expr->line < symbol->line || (expr->line == symbol->line && expr->column < symbol->column))))
+  if (symbol == NULL)
     errorLang(table->program->filename, expr->line, expr->column, "cannot find name '%.*s'", expr->expr_identifier.name.length, expr->expr_identifier.name.start);
 
   return symbol;

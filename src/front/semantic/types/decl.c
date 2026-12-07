@@ -10,7 +10,7 @@ void typeVar(struct SymbolTable *table, struct Decl *decl) {
       struct Type *ret = typeExpr(table, var->expr);
 
       if (var->type->kind == Type_Auto) {
-        struct Symbol *lvalue = findSymbol(table->scope, &var->name);
+        struct Symbol *lvalue = var->symbol;
         struct Type *base = ret;
         while (base != NULL && base->kind == Type_Array)
           base = base->type_array.base;

@@ -7,7 +7,8 @@
 
 enum {
   OPT_SHOW = 1000,
-  NO_ENTRY
+  NO_ENTRY,
+  NO_RUNTIME
 };
 
 struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
@@ -24,6 +25,8 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       {"version", no_argument, 0, 'v'},
       {"output", required_argument, 0, 'o'},
       {"no-entry", no_argument, 0, NO_ENTRY},
+      {"no-runtime", no_argument, 0, NO_RUNTIME},
+      {NULL, required_argument, 0, 'I'},
       {NULL, required_argument, 0, 'L'},
       {NULL, required_argument, 0, 'l'},
       {0, 0, 0, 0} //
@@ -37,7 +40,12 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
   size_t libs_path_cap = 1;
   size_t libs_path_len = 0;
 
-  while ((current_op = getopt_long(argc, argv, "hvol:L:Sc", options, NULL)) != -1)
+  char **include_paths = malloc(sizeof(char *));
+  size_t include_paths_cap = 1;
+  size_t include_paths_len = 0;
+
+
+  while ((current_op = getopt_long(argc, argv, "hvol:L:I:Sc", options, NULL)) != -1)
   {
     switch (current_op)
     {
@@ -50,6 +58,8 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       printf("\t--only-obj or -c: generate only the object code.\n");
       printf("\t--show=[mir|lir]: show specific intermediate representation.\n");
       printf("\t--no-entry: tells the compiler that there is no entry function.\n");
+      printf("\t--no-runtime: disables the Wlang runtime startup code (implies --no-entry).\n");
+      printf("\t-I<dir>: adds a directory to the module search path.\n");
       printf("\t-l<lib>: links against the specified library.\n");
       printf("\t-L<dir>: adds a directory to the library search path.\n");
       exit(0);
@@ -70,6 +80,14 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       printf("Compiler: v%s (using %s)\n", WCOMPILER_VERSION_STR, WLANG_VERSION_STR);
       exit(0);
       break; 
+
+    case 'I':
+      if (include_paths_len == include_paths_cap) {
+        include_paths_cap *= 2;
+        include_paths = realloc(include_paths, include_paths_cap * sizeof(char *));
+      }
+      include_paths[include_paths_len++] = optarg;
+      break;
 
     case 'l':
       if (strcmp(optarg, "c") == 0) {
@@ -122,6 +140,11 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       args->no_entry = 1;
       break;
 
+    case NO_RUNTIME:
+      args->no_runtime = 1;
+      args->no_entry = 1;
+      break;
+
     case '?':
       errorGeneric("invalid argument.");
       break;
@@ -134,24 +157,24 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
   args->obj_files = arena_alloc(arena, sizeof(char *) * (argc - optind));
   args->obj_files_len = 0;
   
-  if (optind < argc)
-  {
+  while (optind < argc) {
     char *file_path = argv[optind];
     size_t len = strlen(file_path);
 
     if (len > 2 && (strcmp(file_path + len - 2, ".o") == 0 || strcmp(file_path + len - 2, ".a") == 0))
       args->obj_files[args->obj_files_len++] = file_path;
     else {
-      if (args->input_file != NULL && !args->only_asm && !args->only_obj)
+      if (args->input_file != NULL)
         errorGeneric("multiple source files are not supported.");
 
       args->input_file = file_path;
     }
+
+    optind++;
   }
-  else
-  {
+
+  if (args->input_file == NULL)
     errorGeneric("no input file specified.\n");
-  }
 
   if (args->output_file == NULL)
     args->output_file = "a.out";
@@ -162,5 +185,7 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
   args->libs_len = libs_len;
   args->libs_path = libs_path;
   args->libs_path_len = libs_path_len;
+  args->include_paths = include_paths;
+  args->include_paths_len = include_paths_len;
   return args;
 }
