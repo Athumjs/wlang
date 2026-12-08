@@ -58,4 +58,4 @@ target_link_libraries(wl PRIVATE m)
 
 install(TARGETS wl RUNTIME DESTINATION bin)
 install(FILES ${RT_OBJ} DESTINATION lib/wlang)
-install(DIRECTORY ${STD_DST} DESTINATION lib/wlang)
+install(DIRECTORY ${STD_DST}/ DESTINATION lib/wlang/std)
