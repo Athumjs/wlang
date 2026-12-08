@@ -56,7 +56,7 @@ char *resolvePath(struct Program *program, struct String import) {
   const char *ext = has_ext ? "" : ".w";
   int ext_len = has_ext ? 0 : 2;
   const char *s1 = strrchr(program->filename, '/');
-  const char *s2 = strrchr(program->filename, '/');
+  const char *s2 = strrchr(program->filename, '\\');
   const char *last = (s1 && s2) ? (s1 > s2 ? s1 : s2) : (s1 ? s1 : s2);
   if (last == NULL) {
     char *path = arena_alloc(program->arena, import.length + ext_len + 1);
@@ -88,8 +88,9 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
     }
     char *buffer = arena_alloc(table->program->arena, len);
     buffer[0] = '\0';
+    const char sep_str[2] = { PATH_SEP, '\0' };
     for (int i = 0; i < decl->decl_import.import_std.parts_len; i++) {
-      if (i > 0) strcat(buffer, "/");
+      if (i > 0) strcat(buffer, sep_str);
       struct String *str = &decl->decl_import.import_std.parts[i];
       strncat(buffer, str->start, str->length);
     }
