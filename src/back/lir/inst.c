@@ -339,6 +339,11 @@ void lir_call(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct
   size_t stack_len = 0;
   for (int i = 0; i < irinst->operands[0].call.args_len; i++) {
     struct IROperand *operand = &irinst->operands[0].call.args[i];
+    if (ctx->arch->is_windows) {
+      if (i >= 4) stack_len += 8;
+      continue;
+    }
+
     if (operand->op_type.kind == IRTYPEK_OTHER && (operand->op_type.other == IRTYPE_f32 || operand->op_type.other == IRTYPE_f64)) {
       floats_args++;
       if ((floats_args - 1) >= ctx->arch->arg_fregisters_len) {
@@ -355,10 +360,11 @@ void lir_call(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct
   }
   size_t total_floats = floats_args;
   struct LIRInstruction *sub = NULL;
+  int shadow_space = ctx->arch->is_windows ? 32 : 0;
 
-  if (stack_len > 0) {
+  if (stack_len > 0 || shadow_space > 0) {
     sub = lir_newInst(LIR_SUB, 2, block, ctx->arena);
-    lir_addOperandConst((stack_len + 15) & ~15, &irinst->type, sub);
+    lir_addOperandConst(((stack_len + 15) & ~15) + shadow_space, &irinst->type, sub);
     lir_addOperandReg(0, ctx->arch->stack_top_register, &irinst->type, 0, sub, ctx);
     sub->operands[0].size = 8;
     sub->operands[1].size = 8;
@@ -368,6 +374,25 @@ void lir_call(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct
     struct IROperand *operand = &irinst->operands[0].call.args[i];
     struct LIRInstruction *inst = lir_newInst(operand->kind == Operand_Global ? LIR_LOAD : LIR_COPY, 2, block, ctx->arena);
     lir_operand(inst, operand, ctx);
+    if (ctx->arch->is_windows) {
+      if (i >= 4) {
+        stack_len -= 8;
+        lir_addOperandAddress(3, ctx->arch->stack_top_register, 0, -1, 0, stack_len + shadow_space, 0, &operand->op_type, inst, ctx);
+        continue;
+      }
+      if (operand->op_type.kind == IRTYPEK_OTHER && (operand->op_type.other == IRTYPE_f32 || operand->op_type.other == IRTYPE_f64)) {
+        lir_addOperandReg(0, ctx->arch->arg_registers[i + ctx->arch->arg_iregisters_len], &operand->op_type, 1, inst, ctx);
+        if (irinst->operands[0].call.is_extern) {
+          struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, block, ctx->arena);
+          lir_addOperandReg(0, ctx->arch->arg_registers[i + ctx->arch->arg_iregisters_len], &operand->op_type, 1, inst, ctx);
+          lir_addOperandReg(0, ctx->arch->arg_registers[i], &operand->op_type, 0, inst, ctx);
+        }
+        continue;
+      }
+      lir_addOperandReg(0, ctx->arch->arg_registers[i], &operand->op_type, 0, inst, ctx);
+      continue;
+    }
+
     if (operand->op_type.kind == IRTYPEK_OTHER && (operand->op_type.other == IRTYPE_f32 || operand->op_type.other == IRTYPE_f64)) {
       if (floats_args > ctx->arch->arg_fregisters_len) {
         stack_len -= 8;

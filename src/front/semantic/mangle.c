@@ -48,7 +48,7 @@ void resolveMangle(struct SymbolTable *table) {
   if (last_dot != NULL)
     *last_dot = '\0';
   for (int i = 0; name[i] != '\0'; i++)
-    if (name[i] == '.' || name[i] == '/' || name[i] == '-') name[i] = '_';
+    if (name[i] == '.' || name[i] == '/' || name[i] == '\\' || name[i] == ':' || name[i] == '-') name[i] = '_';
 
   for (int i = 0; i < table->program->length; i++) {
     struct Decl *decl = table->program->decls[i];

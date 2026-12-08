@@ -45,7 +45,7 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
   size_t include_paths_len = 0;
 
 
-  while ((current_op = getopt_long(argc, argv, "hvol:L:I:Sc", options, NULL)) != -1)
+  while ((current_op = getopt_long(argc, argv, "hvo:l:L:I:Sc", options, NULL)) != -1)
   {
     switch (current_op)
     {
@@ -176,8 +176,14 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
   if (args->input_file == NULL)
     errorGeneric("no input file specified.\n");
 
-  if (args->output_file == NULL)
+  if (args->output_file == NULL) {
+#ifdef _WIN32
+    args->output_file = "a.exe";
+#else
     args->output_file = "a.out";
+#endif
+  }
+
   else if (args->only_asm || args->only_obj)
     errorGeneric("cannot specify '-o' with '-S' or '-c'.");
 

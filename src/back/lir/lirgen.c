@@ -56,6 +56,20 @@ void lirgen(struct LIRFunction *func, struct Arch *arch, struct IRFunction *irfu
   for (int i = 0; i < irfunc->params_len; i++) {
     struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, &func->blocks[0], arena);
     int64_t reg = -1;
+    if (ctx.arch->is_windows) {
+      if (irfunc->params[i].type.kind == IRTYPEK_OTHER &&
+        (irfunc->params[i].type.other == IRTYPE_f32 || irfunc->params[i].type.other == IRTYPE_f64)) {
+        if (i < 4) reg = arch->arg_registers[i + arch->arg_iregisters_len];
+      } else {
+        if (i < 4) reg = arch->arg_registers[i];
+      }
+
+      if (reg != -1) lir_addOperandReg(0, reg, &irfunc->params[i].type, is_float(&irfunc->params[i].type), inst, &ctx);
+      else lir_addOperandAddress(3, arch->stack_base_register, 0, -1, 0, 16 + (stack_args++ * 8) + 32, 0, &irfunc->params[i].type, inst, &ctx);
+      lir_addOperandReg(1, irfunc->params[i].vl, &irfunc->params[i].type, is_float(&irfunc->params[i].type), inst, &ctx);
+      continue;
+    }
+
     if (irfunc->params[i].type.kind == IRTYPEK_OTHER &&
         (irfunc->params[i].type.other == IRTYPE_f32 || irfunc->params[i].type.other == IRTYPE_f64)) {
       if (float_args < arch->arg_fregisters_len) reg = arch->arg_registers[float_args + arch->arg_iregisters_len];

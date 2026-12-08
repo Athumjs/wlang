@@ -18,9 +18,11 @@ struct Arch {
   size_t arg_fregisters_len;
 
   const int64_t *callee_saved_registers;
-  size_t callee_saved_registers_len;
+  size_t callee_saved_iregisters_len;
+  size_t callee_saved_fregisters_len;
 
   uint8_t is_3_operands;
+  uint8_t is_windows;
 
   int64_t ret_iregister;
   int64_t ret_fregister;

@@ -4,15 +4,60 @@
 #include <stdlib.h>
 #include <string.h>
 #include <utils/hashmap.h>
-#include <unistd.h>
 #include <limits.h>
-#include <libgen.h>
+
+#ifdef _WIN32
+  #include <windows.h>
+  #include <direct.h>
+  #include <io.h>
+  #define F_OK 0
+  #define access _access
+  #define popen _popen
+  #define pclose _pclose
+  #define realpath _fullpath
+  #define PATH_SEP '\\'
+#else
+  #include <dirent.h>
+  #include <unistd.h>
+  #include <libgen.h>
+  #define PATH_SEP '/'
+#endif
+
+static int get_exe_dir(char *buffer, size_t size) {
+#ifdef _WIN32
+  DWORD len = GetModuleFileNameA(NULL, buffer, (DWORD)size);
+  if (len == 0 || len >= size) return 0;
+  char *last_slash = strrchr(buffer, '\\');
+  if (!last_slash) last_slash = strrchr(buffer, '/');
+  if (last_slash) *last_slash = '\0';
+  return 1;
+#else
+  ssize_t len = readlink("/proc/self/exe", buffer, size - 1);
+  if (len == -1) return 0;
+  buffer[len] = '\0';
+  char *last_slash = strrchr(buffer, '/');
+  if (last_slash) *last_slash = '\0';
+  return 1;
+#endif
+}
+
+char *get_realpath(const char *path, char *resolved_buf) {
+#ifdef _WIN32
+  if (realpath(resolved_buf, path, PATH_MAX) == NULL) return NULL;
+  if (access(resolved_buf, F_OK) != 0) return NULL;
+  return resolved_buf;
+#else
+  return realpath(path, resolved_buf);
+#endif
+}
 
 char *resolvePath(struct Program *program, struct String import) {
   uint8_t has_ext = (import.length >= 2 && memcmp(import.start + import.length - 2, ".w", 2) == 0);
   const char *ext = has_ext ? "" : ".w";
   int ext_len = has_ext ? 0 : 2;
-  char *last = strrchr(program->filename, '/');
+  const char *s1 = strrchr(program->filename, '/');
+  const char *s2 = strrchr(program->filename, '/');
+  const char *last = (s1 && s2) ? (s1 > s2 ? s1 : s2) : (s1 ? s1 : s2);
   if (last == NULL) {
     char *path = arena_alloc(program->arena, import.length + ext_len + 1);
     sprintf(path, "%.*s%s", import.length, import.start, ext);
@@ -27,22 +72,13 @@ char *resolvePath(struct Program *program, struct String import) {
   return path;
 }
 
-void get_lib_path(char exe_path[PATH_MAX]) {
-  ssize_t l = readlink("/proc/self/exe", exe_path, PATH_MAX - 1);
-  if (l != -1) {
-    exe_path[l] = '\0';
-    char *last_slash = strrchr(exe_path, '/');
-    if (last_slash != NULL)
-      *(last_slash + 1) = '\0';
-  }
-}
-
 void resolveImport(struct SymbolTable *table, struct Module *modules, struct Decl *decl) {
   struct String *target = &decl->decl_import.import_local;
   char *path = NULL;
 
   if (!decl->decl_import.local) {
-    if (modules->args->no_runtime)
+    struct String *root = &decl->decl_import.import_std.parts[0];
+    if (modules->args->no_runtime && root->length == 3 && memcmp(root->start, "std", 3) == 0)
       errorGeneric("cannot import 'std' when '--no-runtime' is enabled");
 
     size_t len = 1;
@@ -68,24 +104,24 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
     for (int i = 0; i < modules->args->include_paths_len; i++) {
       const char *ipath = modules->args->include_paths[i];
       path = arena_alloc(table->program->arena, strlen(ipath) + len + 8);
-      sprintf(path, "%s/%s.w", ipath, buffer);
+      sprintf(path, "%s%c%s.w", ipath, PATH_SEP, buffer);
       if (access(path, F_OK) != 0) continue;
       found = 1;
       break;
     }
 
     if (!found) {
-      char exec_path[PATH_MAX];
-      get_lib_path(exec_path);
-      path = arena_alloc(table->program->arena, strlen(exec_path) + len + 32);
-      sprintf(path, "%s%s.w", exec_path, buffer);
+      char exec_dir[PATH_MAX];
+      get_exe_dir(exec_dir, PATH_MAX);
+      path = arena_alloc(table->program->arena, strlen(exec_dir) + len + 32);
+      sprintf(path, "%s%c%s.w", exec_dir, PATH_SEP, buffer);
       if (access(path, F_OK) != 0)
-        sprintf(path, "%s../lib/wlang/%s.w", exec_path, buffer);
+        sprintf(path, "%s%c..%clib%cwlang%c%s.w", exec_dir, PATH_SEP, PATH_SEP, PATH_SEP, PATH_SEP, buffer);
     }
   } else path = resolvePath(table->program, decl->decl_import.import_local);
   
   char resolved_buf[PATH_MAX];
-  char *abs_path = realpath(path, resolved_buf);
+  char *abs_path = get_realpath(path, resolved_buf);
   if (abs_path == NULL)
     errorLang(table->program->filename, decl->line, decl->column, "cannot find module '%s'", path);
   size_t abs_len = strlen(abs_path);
@@ -112,6 +148,7 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
   struct Symbol *symbol_global = NULL;
   while (str->length > 0) {
     char *slash = memchr(str->start, '/', str->length);
+    if (!slash) slash = memchr(str->start, '\\', str->length);
     struct String part_name = (struct String){ str->start, slash ? (slash - str->start) : str->length };
     if (slash == NULL && part_name.length > 2 && memcmp(part_name.start + part_name.length - 2, ".w", 2) == 0)
       part_name.length -= 2;

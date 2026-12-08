@@ -43,20 +43,20 @@ static const char *reg_names[32][9] = {
 };
 
 // globals.c
-void x86_64_linux_globals(struct IRGlobal *globals, size_t globals_len, FILE *file);
+void x86_64_globals(struct IRGlobal *globals, size_t globals_len, FILE *file);
 
 // funcs.c
-void x86_64_linux_functions(struct LIRFunction *funcs, size_t funcs_len, FILE *file, struct Arch *arch);
+void x86_64_functions(struct LIRFunction *funcs, size_t funcs_len, FILE *file, struct Arch *arch);
 
 // inst.c
-void x86_64_linux_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arch);
+void x86_64_inst(struct LIRInstruction *inst, FILE *file, struct Arch *arch);
 
 // operand.c
-void x86_64_linux_operand(struct LIROperand *operand, FILE *file);
+void x86_64_operand(struct LIROperand *operand, FILE *file);
 
 // extension.c
-void x86_64_linux_extension(uint64_t ext, uint8_t size, FILE *file);
+void x86_64_extension(uint64_t ext, uint8_t size, FILE *file);
 
 // util.c
-char *x86_64_linux_inst_size(uint8_t size, uint8_t is_float);
-char *x86_64_linux_conds(enum LIRCmp cmp);
+char *x86_64_inst_size(uint8_t size, uint8_t is_float);
+char *x86_64_conds(enum LIRCmp cmp);

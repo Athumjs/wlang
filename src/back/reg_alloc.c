@@ -28,7 +28,7 @@ uint8_t has_conflict(struct Fixed *fixeds, int64_t reg, struct Interval *interva
 
 void alloc_ireg(struct Interval **actives, size_t *actives_len, struct Interval *interval, struct Fixed *fixeds, uint8_t *free_regs, size_t regs_len, size_t *stack_size, uint64_t *saved_regs, struct Arch *arch) { 
   if (interval->crosses_call) {
-    for (size_t i = 0; i < arch->callee_saved_registers_len; i++) {
+    for (size_t i = 0; i < arch->callee_saved_iregisters_len; i++) {
       int64_t reg = arch->callee_saved_registers[i];
       if (!free_regs[reg]) continue;
       if (has_conflict(fixeds, reg, interval)) continue;
@@ -50,7 +50,7 @@ void alloc_ireg(struct Interval **actives, size_t *actives_len, struct Interval 
     free_regs[i] = 0;
     interval->reg = i;
     actives[(*actives_len)++] = interval;
-    for (int j = 0; j < arch->callee_saved_registers_len; j++) {
+    for (int j = 0; j < arch->callee_saved_iregisters_len; j++) {
       int64_t reg = arch->callee_saved_registers[j];
       if (reg != i) continue;
       *saved_regs |= (1ULL << reg);
@@ -81,7 +81,7 @@ void alloc_ireg(struct Interval **actives, size_t *actives_len, struct Interval 
   }
 }
 
-void alloc_freg(struct Interval **actives, size_t *actives_len, struct Interval *interval, struct Fixed *fixeds, uint8_t *free_regs, size_t iregs_len, size_t fregs_len, size_t *stack_size) {
+void alloc_freg(struct Interval **actives, size_t *actives_len, struct Interval *interval, struct Fixed *fixeds, uint8_t *free_regs, size_t iregs_len, size_t fregs_len, size_t *stack_size, uint64_t *saved_regs, struct Arch *arch) {
   if (interval->crosses_call) {
     interval->reg = -1;
     *stack_size += 8;
@@ -95,6 +95,11 @@ void alloc_freg(struct Interval **actives, size_t *actives_len, struct Interval 
     free_regs[i] = 0;
     interval->reg = i;
     actives[(*actives_len)++] = interval;
+    for (int j = 0; j < arch->callee_saved_fregisters_len; j++) {
+      int64_t reg = arch->callee_saved_registers[j + arch->callee_saved_iregisters_len];
+      if (reg != i) continue;
+      *saved_regs |= (1ULL << reg);
+    }
     return;
   }
 
@@ -162,7 +167,7 @@ void register_allocation(struct Live *live, struct LIRFunction *func, struct Arc
     if (intervals[i]->start == INT_MAX) continue;
 
     if (intervals[i]->is_float)
-      alloc_freg(actives, &actives_len, intervals[i], live->fixeds, free_regs, arch->iregisters_len, arch->fregisters_len, &func->stack_size);
+      alloc_freg(actives, &actives_len, intervals[i], live->fixeds, free_regs, arch->iregisters_len, arch->fregisters_len, &func->stack_size, &func->saved_regs, arch);
     else alloc_ireg(actives, &actives_len, intervals[i], live->fixeds, free_regs, arch->iregisters_len, &func->stack_size, &func->saved_regs, arch); 
   }
 

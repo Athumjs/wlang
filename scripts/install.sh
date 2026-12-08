@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
 set -e
 
-# Define o diretório base (padrão: ~/.local, ou usa o PREFIX passado pelo usuário)
 PREFIX="${PREFIX:-$HOME/.local}"
 BIN_DIR="$PREFIX/bin"
 LIB_DIR="$PREFIX/lib/wlang"
 
-# Descobre a pasta raiz onde o pacote/repositório está, mesmo se o script for chamado de fora
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 
-# Detecta se os arquivos estão no formato de Release (bin/wl) ou build local (build/wl)
 if [ -f "$ROOT_DIR/bin/wl" ]; then
   WL_BIN="$ROOT_DIR/bin/wl"
   RTW_OBJ="$ROOT_DIR/lib/wlang/rtw.o"
@@ -25,12 +22,48 @@ else
   exit 1
 fi
 
+install_toolchain() {
+  if command -v gcc >/dev/null 2>&1 && command -v as >/dev/null 2>&1 && command -v ld >/dev/null 2>&1 && [ -f /usr/include/stdio.h ]; then
+    return 0
+  fi
+
+  echo "C toolchain (gcc, binutils, libc headers) not found or incomplete."
+
+  SUDO=""
+  if [ "$(id -u)" -ne 0 ]; then
+    if command -v sudo >/dev/null 2>&1; then
+      SUDO="sudo"
+    else
+      echo "Warning: 'sudo' not found and not running as root."
+      echo "Please install 'gcc', 'binutils' (as/ld), and C standard library headers manually."
+      return 0
+    fi
+  fi
+
+  echo "Installing required system dependencies..."
+
+  if command -v apt-get >/dev/null 2>&1; then
+    $SUDO apt-get update && $SUDO apt-get install -y gcc binutils libc6-dev
+  elif command -v dnf >/dev/null 2>&1; then
+    $SUDO dnf install -y gcc binutils glibc-devel
+  elif command -v pacman >/dev/null 2>&1; then
+    $SUDO pacman -S --noconfirm gcc binutils
+  elif command -v zypper >/dev/null 2>&1; then
+    $SUDO zypper install -y gcc binutils glibc-devel
+  elif command -v apk >/dev/null 2>&1; then
+    $SUDO apk add gcc binutils musl-dev
+  else
+    echo "Warning: Could not detect package manager."
+    echo "Please install 'gcc', 'binutils' (as/ld), and C standard library headers manually."
+  fi
+}
+
+install_toolchain
+
 echo "Installing Wlang to $PREFIX..."
 
-# Cria os diretórios de destino
 mkdir -p "$BIN_DIR" "$LIB_DIR"
 
-# Copia o binário, o runtime e a biblioteca padrão
 cp "$WL_BIN" "$BIN_DIR/wl"
 chmod +x "$BIN_DIR/wl"
 
@@ -43,7 +76,6 @@ echo "  Binary:  $BIN_DIR/wl"
 echo "  Runtime: $LIB_DIR/rtw.o"
 echo "  Stdlib:  $LIB_DIR/std"
 
-# Verifica se ~/.local/bin já está no PATH do usuário
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *)

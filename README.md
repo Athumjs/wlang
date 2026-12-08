@@ -11,28 +11,30 @@ It was designed to be efficient, fast, and independent, capable of doing everyth
 + **Interoperability with other languages:** support for `extern` functions and linking with external `.o` files.
 + **Clean, TypeScript-inspired Syntax:** static typing with inference, native slices, methods on structs, and string templates.
 
+## Supported Platforms
+
+| Platform       | Status       |
+| -------------- | ------------ |
+| Linux x86-64   | Supported    |
+| Windows x86-64 | Experimental |
+
 ## Usage
 
-### Prerequisites
+### Linux
 
-+ Linux x86-64 (currently supported target).
-+ CMake.
-+ GCC or Clang.
-+ GNU Binutils `as` & `ld`.
-
-### Option 1: Pre-built Release (Recommended)
+#### Option 1: Pre-built Release (Recommended)
 
 Download the latest archive from the [Releases](https://github.com/Athumjs/wlang/releases) page, extract it, and run the installer:
 
 ```bash
-tar -xzf wlang-v0.1.0-linux-x86_64.tar.gz
-cd wlang-v0.1.0-linux-x86_64
+tar -xzf wlang-v0.2.0-linux-x86_64.tar.gz
+cd wlang-v0.2.0-linux-x86_64
 ./scripts/install.sh
 ```
 
 > By default, `install.sh` installs `wl` to `~/.local/bin` and the standard library/runtime to `~/.local/lib/wlang`. Make sure `~/.local/bin` is in your `PATH`.
 
-### Option 2: Building from Source
+#### Option 2: Building from Source
 
 ```bash
 git clone https://github.com/athumjs/wlang
@@ -40,6 +42,29 @@ cd wlang
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 cmake --install build --prefix ~/.local
+```
+
+### Windows
+
+#### Option 1: Pre-built Release (Recommended)
+
+Download the latest archive from the [Releases](https://github.com/Athumjs/wlang/releases) page, extract it, and run the installer:
+
+```bash
+tar -xzf wlang-v0.2.0-windows-x86_64.zip
+cd wlang-v0.2.0-windows-x86_64
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+> By default, `install.ps1` installs `wl` to `%LOCALAPPDATA%\wlang\bin` and the standard library/runtime to `%LOCALAPPDATA%\wlang\lib\wlang`. Make sure `%LOCALAPPDATA%\wlang\bin` is in your `PATH`.
+
+#### Option 2: Building from Source
+
+```bash
+git clone https://github.com/athumjs/wlang
+cd wlang
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
 ```
 
 ### Quick Start
@@ -54,9 +79,18 @@ set main() {
 }
 ```
 
+#### Linux
+
 ```bash
-./build/wl -o hello hello.w
+wl -o hello hello.w
 ./hello
+```
+
+#### Windows
+
+```bash
+wl -o hello.exe hello.w
+.\hello.exe
 ```
 
 ### CLI Options
@@ -70,6 +104,8 @@ Usage: wl [options] file...
         --only-obj or -c: generate only the object code.
         --show=[mir|lir]: show specific intermediate representation.
         --no-entry: tells the compiler that there is no entry function.
+        --no-runtime: disables the Wlang runtime startup code (implies --no-entry).
+        -I<dir>: adds a directory to the module search path.
         -l<lib>: links against the specified library.
         -L<dir>: adds a directory to the library search path.
 ```
@@ -112,7 +148,7 @@ set main() {
 + **Project Configuration & Build Manifest:** declarative project file for managing linkage flags `-L` & `-l`, paths, and build configurations, without relying on long terminal commands.
 + **Standard Library Expansion:** new modules such as `std.json`, and more.
 + **Compiler Optimizations:** additional optimization passes in the MIR and LIR (constant folding, dead code elimination, and improvements to register allocation).
-+ **Multi-Architecture & OS Support:** new backends beyond Linux x86-64 (such as ARM64 and Windows).
++ **Multi-Architecture:** new backends beyond x86-64 (such as ARM64).
 
 ## License
 

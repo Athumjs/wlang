@@ -9,7 +9,7 @@ public set strlen(str: *char): ulong {
   return size;
 }
 
-public set strcmp(s1: *char, s2: *auto): int {
+public set strcmp(s1: *char, s2: *char): int {
   var s1_ptr: *ubyte = s1 as *ubyte;
   var s2_ptr: *ubyte = s2 as *ubyte;
   for (var i: ulong = 0; s1_ptr[i] != ('\0' as ubyte) || s2_ptr[i] != ('\0' as ubyte); i++) {
@@ -19,7 +19,7 @@ public set strcmp(s1: *char, s2: *auto): int {
   return 0;
 }
 
-public set strncmp(s1: *char, s2: *auto, size: ulong): int {
+public set strncmp(s1: *char, s2: *char, size: ulong): int {
   var s1_ptr: *ubyte = s1 as *ubyte;
   var s2_ptr: *ubyte = s2 as *ubyte;
   for (var i: ulong = 0; i < size; i++) {
@@ -29,13 +29,13 @@ public set strncmp(s1: *char, s2: *auto, size: ulong): int {
   return 0;
 }
 
-public set strchr(str: *char, ch: int): *auto
+public set strchr(str: *char, ch: int): *char
   return std::mem::memchr(str, ch, strlen(str) + 1);
 
-public set strcpy(dst: *char, src: *auto): *auto
+public set strcpy(dst: *char, src: *char): *char
   return std::mem::memcpy(dst, src, strlen(src) + 1);
 
-public set strcat(dst: *char, src: *auto): *auto {
+public set strcat(dst: *char, src: *char): *char {
   var dst_ptr: *ubyte = dst as *ubyte;
   return std::mem::memcpy(dst_ptr + strlen(dst), src, strlen(src) + 1);
 }

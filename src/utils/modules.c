@@ -1,12 +1,36 @@
 #include "back/backs.h"
-#include <linux/limits.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <utils/error.h>
 #include <stdio.h>
 
+#ifdef _WIN32
+  #include <windows.h>
+  #include <direct.h>
+  #include <io.h>
+  #define F_OK 0
+  #define access _access
+  #define popen _popen
+  #define pclose _pclose
+  #define realpath _fullpath
+  #define PATH_SEP '\\'
+#else
+  #define PATH_SEP '/'
+#endif
+
+static char *get_realpath(const char *path, char *resolved_buf) {
+#ifdef _WIN32
+  if (realpath(resolved_buf, path, PATH_MAX) == NULL) return NULL;
+  if (access(resolved_buf, F_OK) != 0) return NULL;
+  return resolved_buf;
+#else
+  return realpath(path, resolved_buf);
+#endif
+}
+
 struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *path, uint8_t is_main_file, uint8_t required_main) {
-  FILE *file = fopen(path, "r");
+  FILE *file = fopen(path, "rb");
   if (file == NULL) errorGeneric("'%s' no such file or directory", path);
 
   fseek(file, 0, SEEK_END);
@@ -14,8 +38,8 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
   fseek(file, 0, SEEK_SET);
   
   char *code = arena_alloc(arena, size + 1);
-  fread(code, 1, size, file);
-  code[size] = '\0';
+  size_t bytes = fread(code, 1, size, file);
+  code[bytes] = '\0';
   fclose(file);
 
   struct Tokens tokens = {0};
@@ -43,7 +67,7 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
   table.modules = modules;
 
   char main_resolved[PATH_MAX];
-  char *abs_path = realpath(path, main_resolved);
+  char *abs_path = get_realpath(path, main_resolved);
   if (abs_path != NULL) {
     size_t abs_len = strlen(abs_path);
     char *cache_str = arena_alloc(arena, abs_len + 1);
@@ -67,7 +91,7 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
   if (last_dot != NULL)
     *last_dot = '\0';
   for (int i = 0; ir.name[i] != '\0'; i++)
-    if (ir.name[i] == '.' || ir.name[i] == '/' || ir.name[i] == '-') ir.name[i] = '_';
+    if (ir.name[i] == '.' || ir.name[i] == '/' || ir.name[i] == '\\' || ir.name[i] == ':' || ir.name[i] == '-') ir.name[i] = '_';
   ir.globals_cap = 4;
   ir.globals = arena_alloc(arena, ir.globals_cap * sizeof(struct IRGlobal));
   ir.globals_len = 0;
