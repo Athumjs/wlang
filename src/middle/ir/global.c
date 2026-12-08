@@ -12,22 +12,11 @@ void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena, uint
       struct IRGlobal *temp = arena_alloc(arena, module->globals_cap * sizeof(struct IRGlobal));
       memcpy(temp, module->globals, oldCap * sizeof(struct IRGlobal));
       module->globals = temp;
-    }
-
-    struct String *str = arena_alloc(arena, sizeof(struct String));
-    *str = var->name;
-
-    if (!decl->attr.no_mangle) {
-      int len = strlen(module->name) + var->name.length + 5;
-      char *buffer = arena_alloc(arena, len);
-      snprintf(buffer, len, "_W_%s_%.*s", module->name, var->name.length, var->name.start);
-      *str = (struct String){ .start = buffer, .length = len - 1 };
-      var->symbol->name = *str;
-    }
+    } 
 
     int index = module->globals_len++;
     struct IRGlobal global = (struct IRGlobal){
-      .name = str,
+      .name = &var->name,
       .public = is_public,
       .type = resolveTypeIR(module, var->symbol->type, arena),
       .is_extern = decl->decl_variable.is_extern,
@@ -93,18 +82,7 @@ void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena, uint
 
 void irFunc(struct Decl *decl, struct IRModule *module, struct Arena *arena, uint8_t is_public) {
   if (decl->decl_function.is_extern) return;
-  struct String *str = arena_alloc(arena, sizeof(struct String));
-  *str = decl->decl_function.name;
-
-  if (!decl->attr.no_mangle && (decl->decl_function.name.length != 4 || memcmp(decl->decl_function.name.start, "main", 4) != 0)) {
-    int len = strlen(module->name) + decl->decl_function.name.length + 5;
-    char *buffer = arena_alloc(arena, len);
-    snprintf(buffer, len, "_W_%s_%.*s", module->name, decl->decl_function.name.length, decl->decl_function.name.start);
-    *str = (struct String){ .start = buffer, .length = len - 1 };
-    decl->decl_function.symbol->name = *str;
-  }
-
-  struct IRFunction *func = newFunc(str, 0, &decl->decl_function.params, module, arena);
+  struct IRFunction *func = newFunc(&decl->decl_function.name, 0, &decl->decl_function.params, module, arena);
   func->public = is_public;
   func->sret_vl = -1;
 
@@ -198,12 +176,7 @@ void irStruct(struct Decl *decl, struct IRModule *module, struct Arena *arena, u
 
   for (int i = 0; i < decl->decl_struct.methods_len; i++) {
     struct Method *method = &decl->decl_struct.methods[i];
-    struct String *name = arena_alloc(arena, sizeof(struct String));
-    int len = strlen(module->name) + decl->decl_struct.name.length + method->name.length + 6;
-    char *buffer = arena_alloc(arena, len);
-    snprintf(buffer, len, "_W_%s_%.*s_%.*s", module->name, decl->decl_struct.name.length, decl->decl_struct.name.start, method->name.length, method->name.start);
-    *name = (struct String){ .start = buffer, .length = len - 1 };
-    struct IRFunction *func = newFunc(name, 0, &method->params, module, arena);
+    struct IRFunction *func = newFunc(&method->name, 0, &method->params, module, arena);
     func->sret_vl = -1;
     struct Symbol *symbol = NULL;
 
@@ -212,7 +185,6 @@ void irStruct(struct Decl *decl, struct IRModule *module, struct Arena *arena, u
       symbol = hashmap_get(decl->decl_struct.symbol->symbol_struct.public, &method->name);
     } else symbol = hashmap_get(decl->decl_struct.symbol->symbol_struct.private, &method->name);
 
-    symbol->name = *name;
     if ((method->retType->kind == Type_Named || method->retType->kind == Type_Slice) && !cmpTT(method->retType, decl->decl_struct.symbol->type)) {
       func->params_len = method->params_len + 2;
       func->sret_vl = 1;

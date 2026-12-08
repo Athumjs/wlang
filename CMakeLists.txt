@@ -1,14 +1,20 @@
 cmake_minimum_required(VERSION 3.10)
-project(wlang VERSION 0.1.0 LANGUAGES C ASM)
+project(wlang VERSION 0.2.0 LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED True)
 
 option(ENABLE_ASAN "Enable AddressSanitizer for debugging" OFF)
 
-set(RT_SRC "${CMAKE_CURRENT_SOURCE_DIR}/runtime/rtw.s")
+if (WIN32)
+  set(RT_SRC "${CMAKE_CURRENT_SOURCE_DIR}/runtime/wrtw.s")
+  set(STD_SRC "${CMAKE_CURRENT_SOURCE_DIR}/std/windows")
+else()
+  set(RT_SRC "${CMAKE_CURRENT_SOURCE_DIR}/runtime/rtw.s")
+  set(STD_SRC "${CMAKE_CURRENT_SOURCE_DIR}/std/linux")
+endif()
+
 set(RT_OBJ "${CMAKE_CURRENT_BINARY_DIR}/rtw.o")
-set(STD_SRC "${CMAKE_CURRENT_SOURCE_DIR}/std")
 set(STD_DST "${CMAKE_CURRENT_BINARY_DIR}/std")
 
 add_custom_command(
@@ -20,6 +26,7 @@ add_custom_command(
 
 add_custom_target(wlang_runtime ALL DEPENDS ${RT_OBJ})
 add_custom_target(wlang_std ALL
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/std/common" ${STD_DST}
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${STD_SRC} ${STD_DST}
   COMMENT "copying std..."
 )
@@ -51,4 +58,4 @@ target_link_libraries(wl PRIVATE m)
 
 install(TARGETS wl RUNTIME DESTINATION bin)
 install(FILES ${RT_OBJ} DESTINATION lib/wlang)
-install(DIRECTORY ${STD_SRC} DESTINATION lib/wlang)
+install(DIRECTORY ${STD_DST}/ DESTINATION lib/wlang/std)

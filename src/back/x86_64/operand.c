@@ -1,9 +1,10 @@
-#include "x86_64_linux.h"
+#include "x86_64.h"
 #include <stdlib.h>
+#include <inttypes.h>
 
-void x86_64_linux_operand(struct LIROperand *operand, FILE *file) {
+void x86_64_operand(struct LIROperand *operand, FILE *file) {
   if (operand->kind == LIR_Immediate)
-    fprintf(file, "$%ld", operand->imm);
+    fprintf(file, "$%" PRId64, operand->imm);
   else if (operand->kind == LIR_Register) {
     if (operand->size > 1 && operand->size % 2 != 0)
       fprintf(file, "%%%s", reg_names[operand->reg][8]);
@@ -12,11 +13,11 @@ void x86_64_linux_operand(struct LIROperand *operand, FILE *file) {
 
   else if (operand->kind == LIR_Address || operand->kind == LIR_Float) {
     if (operand->kind == LIR_Float)
-      fprintf(file, "float_%ld", operand->mem.disp);
+      fprintf(file, "float_%" PRId64, operand->mem.disp);
     else if (operand->kind == LIR_Global)
-      fprintf(file, "g%ld", operand->mem.disp);
+      fprintf(file, "g%" PRId64, operand->mem.disp);
     else if (operand->mem.disp != 0)
-      fprintf(file, "%ld", operand->mem.disp);
+      fprintf(file, "%" PRId64, operand->mem.disp);
 
     if (operand->mem.base_reg == 100) fprintf(file, "(%%rip");
     else fprintf(file, "(%%%s", reg_names[operand->mem.base_reg][8]);

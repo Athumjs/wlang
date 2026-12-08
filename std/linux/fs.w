@@ -1,3 +1,4 @@
+@no_mangle
 extern set syscall_(num: long, ...);
 
 import std.alloc;

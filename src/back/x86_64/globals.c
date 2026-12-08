@@ -1,4 +1,5 @@
-#include "x86_64_linux.h"
+#include "x86_64.h"
+#include <inttypes.h>
 
 static void resolveType_code(struct IRType *type, FILE *file) {
   if (type->kind == IRTYPEK_ARRAY)
@@ -17,9 +18,9 @@ static void resolveType_code(struct IRType *type, FILE *file) {
 
 static void resolveValue_code(struct IRValue *value, FILE *file) {
   if (value->kind == Value_Int)
-    fprintf(file, "%ld", value->i);
+    fprintf(file, "%" PRId64, value->i);
   else if (value->kind == Value_UInt || value->kind == Value_Char)
-    fprintf(file, "%lu", value->u);
+    fprintf(file, "%" PRIu64, value->u);
   else if (value->kind == Value_Float)
     fprintf(file, "%f", value->f);
   else if (value->kind == Value_Double)
@@ -38,7 +39,7 @@ static void resolveValue_code(struct IRValue *value, FILE *file) {
   }
 }
 
-void x86_64_linux_globals(struct IRGlobal *globals, size_t globals_len, FILE *file) {
+void x86_64_globals(struct IRGlobal *globals, size_t globals_len, FILE *file) {
   if (globals_len > 0) fprintf(file, ".section .data\n");
   uint8_t bss = 0;
 

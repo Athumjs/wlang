@@ -1,10 +1,35 @@
 #include "../semantic.h"
-#include <linux/limits.h>
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 #include <utils/hashmap.h>
 #include <utils/error.h>
+
+#ifdef _WIN32
+  #include <windows.h>
+  #include <direct.h>
+  #include <io.h>
+  #define F_OK 0
+  #define access _access
+  #define popen _popen
+  #define pclose _pclose
+  #define realpath _fullpath
+  #define PATH_SEP '\\'
+#else
+  #include <unistd.h>
+  #define PATH_SEP '/'
+#endif
+
+static char *get_realpath(const char *path, char *resolved_buf) {
+#ifdef _WIN32
+  if (realpath(resolved_buf, path, PATH_MAX) == NULL) return NULL;
+  if (access(resolved_buf, F_OK) != 0) return NULL;
+  return resolved_buf;
+#else
+  return realpath(path, resolved_buf);
+#endif
+}
 
 static struct Symbol *newSymbol(struct SymbolTable *table, enum SymbolKind k, int l, int c, struct String n, struct Type *t) {
   struct Symbol *symbol = arena_alloc(table->program->arena, sizeof(struct Symbol));
@@ -123,14 +148,22 @@ struct Symbol *resolveExprThis(struct SymbolTable *table, struct Expr *expr) {
   return member;
 }
 
-static void get_std_path(char exe_path[PATH_MAX]) {
-  ssize_t l = readlink("/proc/self/exe", exe_path, PATH_MAX - 1);
-  if (l != -1) {
-    exe_path[l] = '\0';
-    char *last_slash = strrchr(exe_path, '/');
-    if (last_slash != NULL)
-      *(last_slash + 1) = '\0';
-  }
+static int get_exe_dir(char *buffer, size_t size) {
+#ifdef _WIN32
+  DWORD len = GetModuleFileNameA(NULL, buffer, (DWORD)size);
+  if (len == 0 || len >= size) return 0;
+  char *last_slash = strrchr(buffer, '\\');
+  if (!last_slash) last_slash = strrchr(buffer, '/');
+  if (last_slash) *last_slash = '\0';
+  return 1;
+#else
+  ssize_t len = readlink("/proc/self/exe", buffer, size - 1);
+  if (len == -1) return 0;
+  buffer[len] = '\0';
+  char *last_slash = strrchr(buffer, '/');
+  if (last_slash) *last_slash = '\0';
+  return 1;
+#endif
 }
 
 struct Symbol *resolveExprTemplate(struct SymbolTable *table, struct Expr *expr) {
@@ -158,19 +191,31 @@ struct Symbol *resolveExprTemplate(struct SymbolTable *table, struct Expr *expr)
     symbol = hashmap_get(string->symbol_namespace.items, &name);
 
   if (symbol == NULL) {
-    char exec_path[PATH_MAX];
-    get_std_path(exec_path);
-    char *path = arena_alloc(table->program->arena, strlen(exec_path) + strlen("std/string.w") + 1);
-    strcpy(path, exec_path);
-    strcat(path, "std/string.w");
-    struct String target = { .start = "std/string", .length = 10 };
-    struct Module *module = hashmap_get(table->modules->exports, &target);
+    char exec_dir[PATH_MAX];
+    get_exe_dir(exec_dir, sizeof(exec_dir));
+    char *path = arena_alloc(table->program->arena, strlen(exec_dir) + strlen("stdstring.w") + 32);
+    sprintf(path, "%s%cstd%cstring.w", exec_dir, PATH_SEP, PATH_SEP);
+    if (access(path, F_OK) != 0)
+      sprintf(path, "%s%c..%clib%cwlang%cstd%cstring.w", exec_dir, PATH_SEP, PATH_SEP, PATH_SEP, PATH_SEP, PATH_SEP);
+
+    char resolved_buf[PATH_MAX];
+    char *abs_path = get_realpath(path, resolved_buf);
+    size_t abs_len = strlen(abs_path);
+    char *cache_str = arena_alloc(table->program->arena, abs_len + 1);
+    memcpy(cache_str, abs_path, abs_len +  1);
+    struct String *cache_key = arena_alloc(table->program->arena, sizeof(struct String));
+    *cache_key = (struct String){
+      .start = cache_str,
+      .length = abs_len
+    };
+
+    struct Module *module = hashmap_get(table->modules->exports, cache_key);
 
     if (module == NULL) {
       module = arena_alloc(table->program->arena, sizeof(struct Module));
       module->exports = table->exports;
-      hashmap_set(table->modules->exports, &target, module, table->program->arena);
-      module->exports = load_module(table->modules, table->program->arena, path, 0);
+      hashmap_set(table->modules->exports, cache_key, module, table->program->arena);
+      module->exports = load_module(table->modules, table->program->arena, cache_str, 0, 0);
     }
 
     symbol = hashmap_get(module->exports, &name);
@@ -186,7 +231,7 @@ struct Symbol *resolveExprIdentifier(struct SymbolTable *table, struct Expr *exp
   struct Symbol *symbol = findSymbol(table->scope, &expr->expr_identifier.name);
   expr->expr_identifier.symbol = symbol;
 
-  if (symbol == NULL || (symbol->kind == Symbol_Variable && (expr->line < symbol->line || (expr->line == symbol->line && expr->column < symbol->column))))
+  if (symbol == NULL)
     errorLang(table->program->filename, expr->line, expr->column, "cannot find name '%.*s'", expr->expr_identifier.name.length, expr->expr_identifier.name.start);
 
   return symbol;

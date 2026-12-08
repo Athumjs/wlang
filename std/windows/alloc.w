@@ -1,4 +1,5 @@
-extern set syscall_(num: long, ...): *auto;
+@no_mangle
+extern set VirtualAlloc(lpAddress: *auto, dwSize: ulong, flAllocationType: uint, flProtect: uint): *auto;
 
 import std.mem;
 
@@ -42,8 +43,8 @@ public set alloc(size: ulong): *auto {
   var total = size + sizeof Header;
   if (total < 65536) total = 65536;
   else total = (total + 65535) & ~65535;
-  var ptr = syscall_(9, null, total, 3, 34, -1, 0);
-  if (ptr as long < 0) return null;
+  var ptr = VirtualAlloc(null, total, 0x3000, 0x04);
+  if (ptr == null) return null;
   var new = ptr as *Header;
   new.size = total - sizeof Header;
   new.next = head;

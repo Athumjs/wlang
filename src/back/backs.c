@@ -1,11 +1,11 @@
 #include "backs.h"
 #include <stdlib.h>
 
-char *backs(struct IRModule *ir, struct Program *program, const char *folder_name, uint8_t only_asm, uint8_t show_lir, uint8_t main_file) {
+char *backs(struct IRModule *ir, struct Program *program, const char *folder_name, uint8_t only_asm, uint8_t show_lir, uint8_t required_main) {
   struct Arch arch = {0};
 
 #if defined(__x86_64__) || defined(_M_X64)
-  x86_64_linux_define(&arch);
+  x86_64_define(&arch);
 #endif
 
   struct LIRFunction *functions = arena_alloc(program->arena, ir->functions_len * sizeof(struct LIRFunction));
@@ -34,7 +34,7 @@ char *backs(struct IRModule *ir, struct Program *program, const char *folder_nam
   FILE *file = create_as(folder_name, program->filename, &name, &name_len);
 
 #if defined(__x86_64__) || defined(_M_X64)
-  x86_64_linux_code(ir->globals, ir->globals_len, functions, ir->functions_len, &floats, file, &arch, main_file);
+  x86_64_code(ir->globals, ir->globals_len, functions, ir->functions_len, &floats, file, &arch, required_main);
 #endif
 
   free(floats.values);

@@ -20,7 +20,7 @@ void typeFunc(struct SymbolTable *table, struct Decl *decl) {
     errorLang(table->program->filename, decl->line, decl->column, "non-void function does not return a value");
 
   if (decl->decl_function.retType->kind == Type_Auto) {
-    struct Symbol *symbol = findSymbol(table->scope, &decl->decl_function.name);
+    struct Symbol *symbol = decl->decl_function.symbol;
     symbol->type->type_function.retType = table->scope->retType;
     decl->decl_function.retType = table->scope->retType;
   }

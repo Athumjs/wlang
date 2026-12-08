@@ -12,6 +12,6 @@ struct SymbolTable {
   int loop;
 };
 
-void semantic(struct SymbolTable *table, uint8_t main_file);
+void semantic(struct SymbolTable *table, uint8_t required_main);
 struct Symbol *resolveExpr(struct SymbolTable *table, struct Expr *expr);
 struct Type *typeExpr(struct SymbolTable *table, struct Expr *expr);

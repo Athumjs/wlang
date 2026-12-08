@@ -10,7 +10,7 @@ void irVarLocal(struct Decl *decl, struct MIRContext *ctx) {
 
       if (var->symbol->needAlloca) {
         struct IRInstruction *e_inst = getInst(ctx->func, expr_v.operand.ref);
-        if (e_inst->opcode == OPCODE_ALLOCA) {
+        if (e_inst != NULL && e_inst->opcode == OPCODE_ALLOCA) {
           var->symbol->index = expr_v.operand.ref;
           continue;
         }

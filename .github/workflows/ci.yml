@@ -1,0 +1,136 @@
+name: Build, Test & Package
+
+on:
+  push:
+    branches: [ main, dev ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  linux:
+    name: Linux x86-64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake gcc binutils
+
+      - name: Build compiler
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Package Linux archive
+        run: |
+          VERSION="${GITHUB_REF_NAME//\//-}"
+          VERSION="${VERSION:-dev}"
+          PKG_NAME="wlang-${VERSION}-linux-x86_64"
+          mkdir -p "$PKG_NAME/bin" "$PKG_NAME/lib/wlang" "$PKG_NAME/scripts"
+          
+          cp build/wl "$PKG_NAME/bin/"
+          cp build/rtw.o "$PKG_NAME/lib/wlang/"
+          cp -r build/std "$PKG_NAME/lib/wlang/std"
+          cp scripts/install.sh "$PKG_NAME/scripts/"
+          chmod +x "$PKG_NAME/scripts/install.sh"
+          
+          tar -czf "${PKG_NAME}.tar.gz" "$PKG_NAME"
+          echo "PKG_FILE=${PKG_NAME}.tar.gz" >> $GITHUB_ENV
+          echo "PKG_DIR=${PKG_NAME}" >> $GITHUB_ENV
+
+      - name: Test installation and compilation
+        run: |
+          mkdir -p /tmp/wlang_test_extract
+          tar -xzf "$PKG_FILE" -C /tmp/wlang_test_extract
+          cd "/tmp/wlang_test_extract/$PKG_DIR"
+          ./scripts/install.sh
+
+          mkdir -p /tmp/wlang_run_test
+          cd /tmp/wlang_run_test
+          printf 'import std.io;\nusing std.io;\nset main() {\n    printl("CI Linux Test Passed!");\n    return 0;\n}\n' > hello.w
+
+          ~/.local/bin/wl -o hello hello.w
+          ./hello
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: wlang-linux-x86_64
+          path: ${{ env.PKG_FILE }}
+
+  windows:
+    name: Windows x86-64
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Build compiler
+        shell: pwsh
+        run: |
+          cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Package Windows archive
+        shell: pwsh
+        run: |
+          $Version = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME -replace '/', '-' } else { "dev" }
+          $PkgName = "wlang-$Version-windows-x86_64"
+          New-Item -ItemType Directory -Force -Path "$PkgName\bin", "$PkgName\lib\wlang", "$PkgName\scripts" | Out-Null
+          
+          Copy-Item "build\wl.exe" "$PkgName\bin\"
+          Copy-Item "build\rtw.o" "$PkgName\lib\wlang\"
+          Copy-Item -Recurse "build\std" "$PkgName\lib\wlang\std"
+          Copy-Item "scripts\install.ps1" "$PkgName\scripts\"
+          
+          Compress-Archive -Path $PkgName -DestinationPath "$PkgName.zip" -Force
+          "PKG_FILE=$PkgName.zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "PKG_DIR=$PkgName" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Test installation and compilation
+        shell: pwsh
+        run: |
+          $TestExtract = "$env:TEMP\wlang_test_extract"
+          New-Item -ItemType Directory -Force -Path $TestExtract | Out-Null
+          Expand-Archive -Path $env:PKG_FILE -DestinationPath $TestExtract -Force
+          
+          Set-Location "$TestExtract\$env:PKG_DIR"
+          powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+
+          $RunTest = "$env:TEMP\wlang_run_test"
+          New-Item -ItemType Directory -Force -Path $RunTest | Out-Null
+          Set-Location $RunTest
+
+          'import std.io; using std.io; set main() { printl("CI Windows Test Passed!"); return 0; }' | Out-File -FilePath "hello.w" -Encoding ascii
+
+          & "$env:LOCALAPPDATA\wlang\bin\wl.exe" -o hello.exe hello.w
+          .\hello.exe
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: wlang-windows-x86_64
+          path: ${{ env.PKG_FILE }}
+
+  release:
+    needs: [ linux, windows ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.tar.gz
+            dist/*.zip

@@ -2,10 +2,11 @@
 #include "semantic.h"
 #include <utils/error.h>
 
-void semantic(struct SymbolTable *table, uint8_t main_file) {
+void semantic(struct SymbolTable *table, uint8_t required_main) {
   resolveSymbols(table);
+  resolveMangle(table);
 
-  if (main_file) {
+  if (required_main) {
     struct String str = (struct String){
       .start = "main",
       .length = 4

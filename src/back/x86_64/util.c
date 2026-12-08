@@ -1,6 +1,6 @@
-#include "x86_64_linux.h"
+#include "x86_64.h"
 
-char *x86_64_linux_inst_size(uint8_t size, uint8_t is_float) {
+char *x86_64_inst_size(uint8_t size, uint8_t is_float) {
   switch (size) {
     case 1:
       return "b";
@@ -17,7 +17,7 @@ char *x86_64_linux_inst_size(uint8_t size, uint8_t is_float) {
   };
 }
 
-char *x86_64_linux_conds(enum LIRCmp cmp) {
+char *x86_64_conds(enum LIRCmp cmp) {
   switch (cmp) {
     case LIRCMP_Eq:
       return "e";
