@@ -118,7 +118,7 @@ void lir_cast(struct LIRBasicBlocks *block, struct IRInstruction *irinst, struct
   else if (irinst->opcode == OPCODE_FP2SI || irinst->opcode == OPCODE_FP2UI)
     org_float = 1;
 
-  if (!org_float && !dst_float && sizeOf(&irinst->operands[0].op_type) == sizeOf(&irinst->operands[1].type)) {
+  if ((org_float == dst_float) && sizeOf(&irinst->operands[0].op_type) == sizeOf(&irinst->operands[1].type)) {
     struct LIRInstruction *inst = lir_newInst(LIR_COPY, 2, block, ctx->arena);
     lir_operand(inst, &irinst->operands[0], ctx);
     lir_addOperandReg(1, irinst->vl, &irinst->operands[1].type, org_float, inst, ctx);
