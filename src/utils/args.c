@@ -1,4 +1,5 @@
 #include <utils/args.h>
+#include <config/parser.h>
 #include <utils/error.h>
 #include <string.h>
 #include <stdlib.h>
@@ -32,16 +33,16 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       {0, 0, 0, 0} //
   };
 
-  char **libs = malloc(sizeof(char *));
-  size_t libs_cap = 1;
+  char **libs = NULL;
+  size_t libs_cap = 0;
   size_t libs_len = 0;
   
-  char **libs_path = malloc(sizeof(char *));
-  size_t libs_path_cap = 1;
+  char **libs_path = NULL;
+  size_t libs_path_cap = 0;
   size_t libs_path_len = 0;
 
-  char **include_paths = malloc(sizeof(char *));
-  size_t include_paths_cap = 1;
+  char **include_paths = NULL;
+  size_t include_paths_cap = 0;
   size_t include_paths_len = 0;
 
 
@@ -83,7 +84,9 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
 
     case 'I':
       if (include_paths_len == include_paths_cap) {
-        include_paths_cap *= 2;
+        if (include_paths_cap == 0)
+          include_paths_cap = 1;
+        else include_paths_cap *= 2;
         include_paths = realloc(include_paths, include_paths_cap * sizeof(char *));
       }
       include_paths[include_paths_len++] = optarg;
@@ -96,7 +99,9 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       }
 
       if (libs_len == libs_cap) {
-        libs_cap *= 2;
+        if (libs_cap == 0)
+          libs_cap = 1;
+        else libs_cap *= 2;
         libs = realloc(libs, libs_cap * sizeof(char *));
       }
       libs[libs_len++] = optarg;
@@ -104,7 +109,9 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
 
     case 'L':
       if (libs_path_len == libs_path_cap) {
-        libs_path_cap *= 2;
+        if (libs_path_cap == 0)
+          libs_path_cap = 1;
+        else libs_path_cap *= 2;
         libs_path = realloc(libs_path, libs_path_cap * sizeof(char *));
       }
       libs_path[libs_path_len++] = optarg;
@@ -163,6 +170,14 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
 
     if (len > 2 && (strcmp(file_path + len - 2, ".o") == 0 || strcmp(file_path + len - 2, ".a") == 0))
       args->obj_files[args->obj_files_len++] = file_path;
+
+    else if (len == 5 && strcmp(file_path, "build") == 0) {
+      if (argc != 2)
+        errorGeneric("'build' does not accept arguments");
+      config_parser(args, arena);
+      return args;
+    }
+
     else {
       if (args->input_file != NULL)
         errorGeneric("multiple source files are not supported.");
@@ -183,9 +198,6 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
     args->output_file = "a.out";
 #endif
   }
-
-  else if (args->only_asm || args->only_obj)
-    errorGeneric("cannot specify '-o' with '-S' or '-c'.");
 
   args->libs = libs;
   args->libs_len = libs_len;

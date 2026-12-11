@@ -4,30 +4,7 @@
 #include <string.h>
 #include <utils/error.h>
 #include <stdio.h>
-
-#ifdef _WIN32
-  #include <windows.h>
-  #include <direct.h>
-  #include <io.h>
-  #define F_OK 0
-  #define access _access
-  #define popen _popen
-  #define pclose _pclose
-  #define realpath _fullpath
-  #define PATH_SEP '\\'
-#else
-  #define PATH_SEP '/'
-#endif
-
-static char *get_realpath(const char *path, char *resolved_buf) {
-#ifdef _WIN32
-  if (realpath(resolved_buf, path, PATH_MAX) == NULL) return NULL;
-  if (access(resolved_buf, F_OK) != 0) return NULL;
-  return resolved_buf;
-#else
-  return realpath(path, resolved_buf);
-#endif
-}
+#include <utils/helpers.h>
 
 struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *path, uint8_t is_main_file, uint8_t required_main) {
   FILE *file = fopen(path, "rb");
@@ -53,6 +30,47 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
   program.capacity = 256;
   program.decls = arena_alloc(arena, program.capacity * sizeof(struct Decl *));
   program.length = 0;
+
+  if (is_main_file) {
+    struct Decl *decl = arena_alloc(arena, sizeof(struct Decl));
+    memset(decl, 0, sizeof(struct Decl));
+    *decl = (struct Decl) {
+      .line = 1,
+      .column = 1,
+      .kind = Decl_Variable,
+      .decl_variable = {
+        .is_extern = 0,
+        .isConst = 1,
+        .vars = arena_alloc(arena, modules->args->defines_len * sizeof(struct Var)),
+        .vars_len = modules->args->defines_len
+      }
+    };
+
+    for (int i = 0; i < modules->args->defines_len; i++) { 
+      decl->decl_variable.vars[i] = (struct Var){
+        .name = (struct String){
+          .start = modules->args->defines[i].name,
+          .length = strlen(modules->args->defines[i].name)
+        },
+        .line = 1,
+        .column = 1,
+        .expr = arena_alloc(arena, sizeof(struct Expr)),
+        .type = NULL,
+        .symbol = NULL
+      };
+      *decl->decl_variable.vars[i].expr = (struct Expr){
+        .kind = Expr_Literal,
+        .line = 1,
+        .column = 1,
+        .expr_literal.kind = LITERAL_STRING,
+        .expr_literal.literal.string = (struct String){
+          .start = modules->args->defines[i].value,
+          .length = strlen(modules->args->defines[i].value)
+        }
+      };
+    }
+    program.decls[program.length++] = decl;
+  }
 
   struct SymbolTable table = {0};
   table.scope = arena_alloc(arena, sizeof(struct Scope));

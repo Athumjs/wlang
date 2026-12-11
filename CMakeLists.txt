@@ -39,9 +39,11 @@ add_executable(wl ${WLANG_SOURCES})
 add_dependencies(wl wlang_runtime)
 add_dependencies(wl wlang_std)
 
+set(WLANG_VERSION "W26" CACHE STRING "Wlang language version")
+
 target_compile_definitions(wl PRIVATE
   WCOMPILER_VERSION_STR="${PROJECT_VERSION}"
-  WLANG_VERSION_STR="W26"
+  WLANG_VERSION_STR="${WLANG_VERSION}"
 )
 
 if(ENABLE_ASAN)

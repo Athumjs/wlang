@@ -1,5 +1,12 @@
 #include "backs.h"
 #include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+  #define PATH_SEP '\\'
+#else
+  #define PATH_SEP '/'
+#endif
 
 char *backs(struct IRModule *ir, struct Program *program, const char *folder_name, uint8_t only_asm, uint8_t show_lir, uint8_t required_main) {
   struct Arch arch = {0};
@@ -41,9 +48,9 @@ char *backs(struct IRModule *ir, struct Program *program, const char *folder_nam
   fclose(file);
 
   if (only_asm) {
-    int len = name_len + 3;
+    int len = strlen(folder_name) + name_len + 4;
     char *as_name = malloc(len);
-    snprintf(as_name, len, "%.*s.s", name_len, name);
+    snprintf(as_name, len, "%s%c%.*s.s", folder_name, PATH_SEP, name_len, name);
     return as_name;
   }
 

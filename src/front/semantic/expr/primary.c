@@ -5,31 +5,7 @@
 #include <string.h>
 #include <utils/hashmap.h>
 #include <utils/error.h>
-
-#ifdef _WIN32
-  #include <windows.h>
-  #include <direct.h>
-  #include <io.h>
-  #define F_OK 0
-  #define access _access
-  #define popen _popen
-  #define pclose _pclose
-  #define realpath _fullpath
-  #define PATH_SEP '\\'
-#else
-  #include <unistd.h>
-  #define PATH_SEP '/'
-#endif
-
-static char *get_realpath(const char *path, char *resolved_buf) {
-#ifdef _WIN32
-  if (realpath(resolved_buf, path, PATH_MAX) == NULL) return NULL;
-  if (access(resolved_buf, F_OK) != 0) return NULL;
-  return resolved_buf;
-#else
-  return realpath(path, resolved_buf);
-#endif
-}
+#include <utils/helpers.h>
 
 static struct Symbol *newSymbol(struct SymbolTable *table, enum SymbolKind k, int l, int c, struct String n, struct Type *t) {
   struct Symbol *symbol = arena_alloc(table->program->arena, sizeof(struct Symbol));
@@ -115,7 +91,7 @@ struct Symbol *resolveExprArray(struct SymbolTable *table, struct Expr *expr) {
  
   if (prev != NULL && prev->kind != Type_Auto) {
     if (prev->kind == Type_Array) {
-      if (prev->type_array.expr->kind == Expr_Identifier)
+      if (prev->type_array.expr != NULL && prev->type_array.expr->kind == Expr_Identifier)
         errorLang(table->program->filename, expr->line, expr->column, "array size must be a constant expression");
       table->scope->varType = prev->type_array.base;
     }
@@ -146,24 +122,6 @@ struct Symbol *resolveExprThis(struct SymbolTable *table, struct Expr *expr) {
 
   expr->expr_this.symbol = table->scope->currentStruct;
   return member;
-}
-
-static int get_exe_dir(char *buffer, size_t size) {
-#ifdef _WIN32
-  DWORD len = GetModuleFileNameA(NULL, buffer, (DWORD)size);
-  if (len == 0 || len >= size) return 0;
-  char *last_slash = strrchr(buffer, '\\');
-  if (!last_slash) last_slash = strrchr(buffer, '/');
-  if (last_slash) *last_slash = '\0';
-  return 1;
-#else
-  ssize_t len = readlink("/proc/self/exe", buffer, size - 1);
-  if (len == -1) return 0;
-  buffer[len] = '\0';
-  char *last_slash = strrchr(buffer, '/');
-  if (last_slash) *last_slash = '\0';
-  return 1;
-#endif
 }
 
 struct Symbol *resolveExprTemplate(struct SymbolTable *table, struct Expr *expr) {

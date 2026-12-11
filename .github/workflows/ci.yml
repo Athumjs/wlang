@@ -121,6 +121,33 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout CMakeLists.txt and CHANGELOG.md
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          sparse-checkout: |
+            CMakeLists.txt
+            CHANGELOG.md
+
+      - name: Read spec version and release notes
+        run: |
+          cmake -B build
+          SPEC_VER=$(cmake -N -L build | grep '^WLANG_SPEC_VERSION:' | cut -d'=' -f2)
+          echo "SPEC_VER=$SPEC_VER" >> $GITHUB_ENV
+
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "## What's Changed" > release_notes.md
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md >> release_notes.md
+
+          PREV_TAG=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || echo "")
+          if [ -n "$PREV_TAG" ]; then
+            printf "\n**Full Changelog**: https://github.com" "$GITHUB_REPOSITORY" "$PREV_TAG" "$GITHUB_REF_NAME" >> release_notes.md
+          fi
+
       - name: Download all artifacts
         uses: actions/download-artifact@v7
         with:
@@ -130,7 +157,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          generate_release_notes: true
+          name: Wlang ${{ github.ref_name }} (${{ env.SPEC_VER }})
+          body_path: release_notes.md
           files: |
             dist/*.tar.gz
             dist/*.zip

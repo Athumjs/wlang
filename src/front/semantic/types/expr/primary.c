@@ -95,15 +95,20 @@ struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr) {
     type->type_array.expr_resolved = expr->expr_array.exprs_len;
   } else {
     if (table->scope->varType->kind != Type_Array) {
-      struct String str = getType(table->scope->varType, table->program->arena);
-      errorLang(table->program->filename, expr->line, expr->column, "expected '%.*s'", str.length, str.start);
-    }
+      if (table->scope->varType->kind != Type_Slice) {
+        struct String str = getType(table->scope->varType, table->program->arena);
+        errorLang(table->program->filename, expr->line, expr->column, "expected '%.*s'", str.length, str.start);
+      }
 
-    type->type_array.base = table->scope->varType->type_array.base;
-    if (table->scope->varType->type_array.expr != NULL) {
-      type->type_array.expr = table->scope->varType->type_array.expr;
-      type->type_array.expr_resolved = resolveSizeArray(table->program->filename, table->scope->varType->type_array.expr);
-    } else type->type_array.expr_resolved = expr->expr_array.exprs_len;
+      type->type_array.base = table->scope->varType->type_slice;
+      type->type_array.expr_resolved = expr->expr_array.exprs_len;
+    } else {
+      type->type_array.base = table->scope->varType->type_array.base;
+      if (table->scope->varType->type_array.expr != NULL) {
+        type->type_array.expr = table->scope->varType->type_array.expr;
+        type->type_array.expr_resolved = resolveSizeArray(table->program->filename, table->scope->varType->type_array.expr);
+      } else type->type_array.expr_resolved = expr->expr_array.exprs_len;
+    }
   }
 
   if (table->scope->varType->kind != Type_Auto && 
@@ -126,9 +131,22 @@ struct Type *typeExprArray(struct SymbolTable *table, struct Expr *expr) {
       type->type_array.base = value;
   }
   table->scope->varType = prev;
-
   expr->type = type;
-  return type;
+
+  if (table->scope->varType->kind == Type_Slice) {
+    struct Expr *arr_expr = arena_alloc(table->program->arena, sizeof(struct Expr));
+    *arr_expr = *expr;
+
+    struct Type *type = arena_alloc(table->program->arena, sizeof(struct Type));
+    *type = *table->scope->varType;
+
+    expr->kind = Expr_Cast;
+    expr->type = type;
+    expr->expr_cast.value = arr_expr;
+    expr->expr_cast.type = type;
+  }
+
+  return expr->type;
 }
 
 struct Type *typeExprLiteral(struct SymbolTable *table, struct Expr *expr) {

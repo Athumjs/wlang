@@ -5,40 +5,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <limits.h>
-
-#ifdef _WIN32
-  #include <windows.h>
-  #include <direct.h>
-  #include <io.h>
-  #define F_OK 0
-  #define access _access
-  #define popen _popen
-  #define pclose _pclose
-  #define PATH_SEP '\\'
-#else
-  #include <dirent.h>
-  #include <unistd.h>
-  #include <libgen.h>
-  #define PATH_SEP '/'
-#endif
-
-int get_exe_dir(char *buffer, size_t size) {
-#ifdef _WIN32
-  DWORD len = GetModuleFileNameA(NULL, buffer, (DWORD)size);
-  if (len == 0 || len >= size) return 0;
-  char *last_slash = strrchr(buffer, '\\');
-  if (!last_slash) last_slash = strrchr(buffer, '/');
-  if (last_slash) *last_slash = '\0';
-  return 1;
-#else
-  ssize_t len = readlink("/proc/self/exe", buffer, size - 1);
-  if (len == -1) return 0;
-  buffer[len] = '\0';
-  char *last_slash = strrchr(buffer, '/');
-  if (last_slash) *last_slash = '\0';
-  return 1;
-#endif
-}
+#include <utils/helpers.h>
 
 char *create_temp_dir() {
 #ifdef _WIN32
@@ -166,21 +133,12 @@ int main(int argc, char **argv) {
   load_module(&modules, &arena, args->input_file, 1, !args->no_entry);
 
   if (args->only_asm) {
-    for (int i = 0; i < modules.objs_len; i++) {
-      char src[PATH_MAX];
-      snprintf(src, sizeof(src), "%s%c%s", modules.folder_name, PATH_SEP, modules.objs[i]);
-      copy_file(src, modules.objs[i]);
-      free(modules.objs[i]);
-    }
+    copy_file(modules.objs[0], args->output_file);
+    free(modules.objs[0]);
   } else {
     if (args->only_obj) {
-      for (int i = 0; i < modules.objs_len; i++) {
-        char *filename = strrchr(modules.objs[i], '/');
-        if (!filename) filename = strrchr(modules.objs[i], '\\');
-        filename = filename ? filename + 1 : modules.objs[i];
-        copy_file(modules.objs[i], filename);
-        free(modules.objs[i]);
-      }
+      copy_file(modules.objs[0], args->output_file);
+      free(modules.objs[0]);
     } else {
       char *path = NULL;
       if (!args->no_runtime)

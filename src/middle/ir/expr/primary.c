@@ -136,9 +136,19 @@ struct IRExpr irId(struct Expr *expr, struct MIRContext *ctx) {
   }
 
   if (symbol->isGlobal) {
-    struct IRInstruction *inst = newInst(OPCODE_LOAD, symbol->type, 1, 1, ctx->block, ctx);
-    addOperandGlobal(&symbol->name, inst->type, inst);
-    vl = inst->vl;
+    struct IRGlobal *global = &ctx->module->globals[symbol->index];
+    if (global->type.kind != IRTYPEK_STRUCT && global->type.kind != IRTYPEK_ARRAY) {
+      struct IRInstruction *inst = newInst(OPCODE_LOAD, symbol->type, 1, 1, ctx->block, ctx);
+      addOperandGlobal(&symbol->name, inst->type, inst);
+      vl = inst->vl;
+    } else {
+      return (struct IRExpr){
+        .operand = (struct IROperand){
+          .kind = Operand_Global,
+          .string = global->name
+        }
+      };
+    }
   } else {
     if (symbol->needAlloca) {
       struct IRInstruction *d_inst = getInst(ctx->func, symbol->index);

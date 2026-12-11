@@ -3,8 +3,12 @@
 #include <stdint.h>
 #include <utils/arena.h>
 
-struct Args
-{
+struct ConfigDefine {
+  char *name;
+  char *value;
+};
+
+struct Args {
   char *input_file;
   char *output_file;
 
@@ -19,6 +23,9 @@ struct Args
 
   char **include_paths;
   size_t include_paths_len;
+
+  struct ConfigDefine *defines;
+  size_t defines_len;
 
   uint8_t use_libc;
   uint8_t only_asm;
