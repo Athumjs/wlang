@@ -66,6 +66,8 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       exit(0);
       break;
     case 'o':
+      if (optarg[0] == '\0')
+        errorGeneric("output file path cannot be empty");
       args->output_file = optarg;
       break;
 
@@ -137,7 +139,7 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       }
 
       if (tokens_len == 0)
-        errorGeneric("--emit requires at least one values ('mir' or 'lir').");
+        errorGeneric("--show requires at least one values ('mir' or 'lir').");
 
       free(show_arg);
       break;
@@ -160,6 +162,9 @@ struct Args *resolveArgs(int argc, char **argv, struct Arena *arena)
       break;
     }
   }
+
+  if (args->only_asm && args->only_obj)
+    errorGeneric("cannot specify both -S and -c");
 
   args->obj_files = arena_alloc(arena, sizeof(char *) * (argc - optind));
   args->obj_files_len = 0;

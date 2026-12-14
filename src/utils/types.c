@@ -218,7 +218,7 @@ void resolveType(struct SymbolTable *table, struct Type **type) {
       resolveExpr(table, (*type)->type_typeof.expr);
       struct Type *t = typeExpr(table, (*type)->type_typeof.expr);
       resolveType(table, &t);
-      (*type)->type_typeof.type = t;
+      *type = t;
       return;
     }
 

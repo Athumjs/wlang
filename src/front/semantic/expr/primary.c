@@ -177,9 +177,9 @@ struct Symbol *resolveExprTemplate(struct SymbolTable *table, struct Expr *expr)
     }
 
     symbol = hashmap_get(module->exports, &name);
-    expr->expr_template.symbol = symbol;
   }
 
+  expr->expr_template.symbol = symbol;
   for (int i = 0; i < expr->expr_template.parts_len; i++)
     resolveExpr(table, expr->expr_template.parts[i]);
   return NULL;

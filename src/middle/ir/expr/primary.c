@@ -152,7 +152,7 @@ struct IRExpr irId(struct Expr *expr, struct MIRContext *ctx) {
   } else {
     if (symbol->needAlloca) {
       struct IRInstruction *d_inst = getInst(ctx->func, symbol->index);
-      if (d_inst->opcode == OPCODE_ALLOCA && d_inst->elem_type.kind != IRTYPEK_STRUCT && d_inst->elem_type.kind != IRTYPEK_ARRAY) {
+      if (d_inst != NULL && d_inst->opcode == OPCODE_ALLOCA && d_inst->elem_type.kind != IRTYPEK_STRUCT && d_inst->elem_type.kind != IRTYPEK_ARRAY) {
         struct IRInstruction *inst = newInst(OPCODE_LOAD, NULL, 1, 1, ctx->block, ctx);
         addOperandRef(2, d_inst->vl, d_inst->elem_type, inst);
         inst->type = d_inst->elem_type;
@@ -164,12 +164,12 @@ struct IRExpr irId(struct Expr *expr, struct MIRContext *ctx) {
         vl = def->vl;
       } else {
         struct IRInstruction *d_inst = getInst(ctx->func, def->vl);
-        if (d_inst->opcode == OPCODE_ALLOCA && d_inst->elem_type.kind != IRTYPEK_STRUCT && d_inst->elem_type.kind != IRTYPEK_ARRAY) {
+        if (d_inst != NULL && d_inst->opcode == OPCODE_ALLOCA && d_inst->elem_type.kind != IRTYPEK_STRUCT && d_inst->elem_type.kind != IRTYPEK_ARRAY) {
           struct IRInstruction *inst = newInst(OPCODE_LOAD, NULL, 1, 1, ctx->block, ctx);
           addOperandRef(2, d_inst->vl, d_inst->elem_type, inst);
           inst->type = d_inst->elem_type;
           vl = inst->vl;
-        } else vl = d_inst->vl;
+        } else vl = def->vl;
       }
     } 
   };
@@ -218,6 +218,15 @@ struct IRExpr irThis(struct Expr *expr, struct MIRContext *ctx) {
       .i = symbol->index
     }
   };
+
+  if (expr->type->kind == Type_Array || expr->type->kind == Type_Named || expr->type->kind == Type_Slice) {
+    return (struct IRExpr){
+      .operand = (struct IROperand){
+        .kind = Operand_Register,
+        .ref = inst->vl
+      }
+    };
+  }
 
   struct IRInstruction *load = newInst(OPCODE_LOAD, symbol->type, 1, 1, ctx->block, ctx);
   addOperandRef(2, inst->vl, inst->elem_type, load);
@@ -359,20 +368,75 @@ struct IRExpr irTemplate(struct Expr *expr, struct MIRContext *ctx) {
     }
 
     else if (isSignedInteger(part->type) || part->type->kind == Type_Enum) {
+      struct IROperand op = part_e.operand;
+      if (!cmpTP(part->type, Primitive_Long)) {
+        struct Type *type = arena_alloc(ctx->arena, sizeof(struct Type));
+        type->kind = Type_Primitive;
+        type->line = part->type->line;
+        type->column = part->type->column;
+        type->type_primitive.type = Primitive_Long;
+        type->type_primitive.is_constant = 0;
+
+        struct IRInstruction *ext = newInst(OPCODE_SEXT, type, 1, 2, ctx->block, ctx);
+        ext->operands[ext->operands_len++] = part_e.operand;
+        addOperandType(type, ext, ctx);
+        op = (struct IROperand){
+          .kind = Operand_Register,
+          .op_type = { .kind = IRTYPEK_OTHER, .other = IRTYPE_i64 },
+          .ref = ext->vl
+        };
+      }
       struct IROperand *args = arena_alloc(ctx->arena, sizeof(struct IROperand));
-      *args = part_e.operand;
+      *args = op;
       generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_int", args, ctx);
     }
 
     else if (isUnsignedInteger(part->type)) {
+      struct IROperand op = part_e.operand;
+      if (!cmpTP(part->type, Primitive_Ulong)) {
+        struct Type *type = arena_alloc(ctx->arena, sizeof(struct Type));
+        type->kind = Type_Primitive;
+        type->line = part->type->line;
+        type->column = part->type->column;
+        type->type_primitive.type = Primitive_Ulong;
+        type->type_primitive.is_constant = 0;
+
+        struct IRInstruction *ext = newInst(OPCODE_ZEXT, type, 1, 2, ctx->block, ctx);
+        ext->operands[ext->operands_len++] = part_e.operand;
+        addOperandType(type, ext, ctx);
+        op = (struct IROperand){
+          .kind = Operand_Register,
+          .op_type = { .kind = IRTYPEK_OTHER, .other = IRTYPE_i64 },
+          .ref = ext->vl
+        };
+      }
       struct IROperand *args = arena_alloc(ctx->arena, sizeof(struct IROperand));
-      *args = part_e.operand;
+      *args = op;
       generate_template_call(expr->expr_template.symbol->symbol_struct.public, inst->vl, "append_uint", args, ctx);
     }
 
     else if (isFloating(part->type)) {
+      struct IROperand op = part_e.operand;
+      if (cmpTP(part->type, Primitive_Float)) {
+        struct Type *type = arena_alloc(ctx->arena, sizeof(struct Type));
+        type->kind = Type_Primitive;
+        type->line = part->type->line;
+        type->column = part->type->column;
+        type->type_primitive.type = Primitive_Double;
+        type->type_primitive.is_constant = 0;
+
+        struct IRInstruction *ext = newInst(OPCODE_FPEXT, type, 1, 2, ctx->block, ctx);
+        ext->operands[ext->operands_len++] = part_e.operand;
+        addOperandType(type, ext, ctx);
+        op = (struct IROperand){
+          .kind = Operand_Register,
+          .op_type = { .kind = IRTYPEK_OTHER, .other = IRTYPE_f64 },
+          .ref = ext->vl
+        };
+      }
+
       struct IROperand *args = arena_alloc(ctx->arena, 2 * sizeof(struct IROperand));
-      args[0] = part_e.operand;
+      args[0] = op;
       args[1] = (struct IROperand){
         .kind = Operand_Constant,
         .op_type = (struct IRType){ .kind = IRTYPEK_OTHER, .other = IRTYPE_i32 },
