@@ -8,7 +8,7 @@
   #define access _access
   #define popen _popen
   #define pclose _pclose
-  #define realpath _realpath
+  #define realpath _fullpath
   #define PATH_SEP '\\'
 #else
   #include <dirent.h>
