@@ -4,6 +4,20 @@ All notable changes to Wlang will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- Project configuration file (`wl-cfg`).
+- Support implicit array-to-slice conversion.
+
+### Fixed
+
+- `typeof` resolution, string template interpolation, pointer initialization, and struct/array `alloca` handling resolved.
+- Resolve dynamic linker path dynamically when linking with `-lc`.
+- Flags '-S' and '-c' ignored the output file '-o' resolved.
+- Emit copies for same-size floating-point casts.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
