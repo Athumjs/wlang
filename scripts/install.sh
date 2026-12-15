@@ -2,8 +2,11 @@
 set -e
 
 PREFIX="${PREFIX:-$HOME/.local}"
-BIN_DIR="$PREFIX/bin"
-LIB_DIR="$PREFIX/lib/wlang"
+
+if [ -z "$PREFIX" ] || [ "$PREFIX" = "/" ]; then
+  echo "Error: Invalid PREFIX '$PREFIX'."
+  exit 1
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
@@ -22,45 +25,30 @@ else
   exit 1
 fi
 
-install_toolchain() {
-  if command -v gcc >/dev/null 2>&1 && command -v as >/dev/null 2>&1 && command -v ld >/dev/null 2>&1 && [ -f /usr/include/stdio.h ]; then
+if [ ! -f "$RTW_OBJ" ] || [ ! -d "$STD_DIR" ]; then
+  echo "Error: Incomplete build or package (missing rtw.o or std directory)."
+  exit 1
+fi
+
+check_toolchain() {
+  if command -v cc >/dev/null 2>&1 && command -v as >/dev/null 2>&1; then
     return 0
-  fi
-
-  echo "C toolchain (gcc, binutils, libc headers) not found or incomplete."
-
-  SUDO=""
-  if [ "$(id -u)" -ne 0 ]; then
-    if command -v sudo >/dev/null 2>&1; then
-      SUDO="sudo"
-    else
-      echo "Warning: 'sudo' not found and not running as root."
-      echo "Please install 'gcc', 'binutils' (as/ld), and C standard library headers manually."
-      return 0
-    fi
-  fi
-
-  echo "Installing required system dependencies..."
-
-  if command -v apt-get >/dev/null 2>&1; then
-    $SUDO apt-get update && $SUDO apt-get install -y gcc binutils libc6-dev
-  elif command -v dnf >/dev/null 2>&1; then
-    $SUDO dnf install -y gcc binutils glibc-devel
-  elif command -v pacman >/dev/null 2>&1; then
-    $SUDO pacman -S --noconfirm gcc binutils
-  elif command -v zypper >/dev/null 2>&1; then
-    $SUDO zypper install -y gcc binutils glibc-devel
-  elif command -v apk >/dev/null 2>&1; then
-    $SUDO apk add gcc binutils musl-dev
   else
-    echo "Warning: Could not detect package manager."
-    echo "Please install 'gcc', 'binutils' (as/ld), and C standard library headers manually."
+    echo "Warning: C toolchain (cc/gcc, binutils, libc headers) not found or incomplete."
+    echo "Please install them using your system package manager before using 'wl':"
+    echo "  Debian/Ubuntu: sudo apt update && sudo apt install -y gcc binutils libc6-dev"
+    echo "  Arch Linux:    sudo pacman -Syu gcc binutils"
+    echo "  Fedora:        sudo dnf install -y gcc binutils glibc-devel"
+    echo "  Alpine:        sudo apk add gcc binutils musl-dev"
+    echo ""
+    return 0
   fi
 }
 
-install_toolchain
+check_toolchain
 
-echo "Installing Wlang to $PREFIX..."
+BIN_DIR="$PREFIX/bin"
+LIB_DIR="$PREFIX/lib/wlang"
 
 mkdir -p "$BIN_DIR" "$LIB_DIR"
 
@@ -68,20 +56,16 @@ cp "$WL_BIN" "$BIN_DIR/wl"
 chmod +x "$BIN_DIR/wl"
 
 cp "$RTW_OBJ" "$LIB_DIR/rtw.o"
-rm -rf "$LIB_DIR/std"
-cp -r "$STD_DIR" "$LIB_DIR/std"
 
-echo "Wlang installed successfully!"
-echo "  Binary:  $BIN_DIR/wl"
-echo "  Runtime: $LIB_DIR/rtw.o"
-echo "  Stdlib:  $LIB_DIR/std"
+if [ -n "$LIB_DIR" ] && [ "$LIB_DIR" != '/' ]; then
+  rm -rf "$LIB_DIR/std"
+fi
+
+cp -r "$STD_DIR" "$LIB_DIR/std"
 
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *)
-    echo ""
     echo "Warning: $BIN_DIR is not in your PATH."
-    echo "Add the following line to your ~/.bashrc or ~/.zshrc:"
-    echo "  export PATH=\"$BIN_DIR:\$PATH\""
     ;;
 esac

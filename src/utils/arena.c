@@ -1,3 +1,4 @@
+#include <string.h>
 #include <utils/arena.h>
 #include <stdlib.h>
 
@@ -26,6 +27,7 @@ void *arena_alloc(struct Arena *arena, size_t size) {
   }
 
   void *ptr = arena->current->memory + used;
+  memset(ptr, 0, size);
   arena->current->used = used + size;
   return ptr;
 }

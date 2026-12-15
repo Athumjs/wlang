@@ -5,51 +5,7 @@
 #include <string.h>
 #include <utils/hashmap.h>
 #include <limits.h>
-
-#ifdef _WIN32
-  #include <windows.h>
-  #include <direct.h>
-  #include <io.h>
-  #define F_OK 0
-  #define access _access
-  #define popen _popen
-  #define pclose _pclose
-  #define realpath _fullpath
-  #define PATH_SEP '\\'
-#else
-  #include <dirent.h>
-  #include <unistd.h>
-  #include <libgen.h>
-  #define PATH_SEP '/'
-#endif
-
-static int get_exe_dir(char *buffer, size_t size) {
-#ifdef _WIN32
-  DWORD len = GetModuleFileNameA(NULL, buffer, (DWORD)size);
-  if (len == 0 || len >= size) return 0;
-  char *last_slash = strrchr(buffer, '\\');
-  if (!last_slash) last_slash = strrchr(buffer, '/');
-  if (last_slash) *last_slash = '\0';
-  return 1;
-#else
-  ssize_t len = readlink("/proc/self/exe", buffer, size - 1);
-  if (len == -1) return 0;
-  buffer[len] = '\0';
-  char *last_slash = strrchr(buffer, '/');
-  if (last_slash) *last_slash = '\0';
-  return 1;
-#endif
-}
-
-char *get_realpath(const char *path, char *resolved_buf) {
-#ifdef _WIN32
-  if (realpath(resolved_buf, path, PATH_MAX) == NULL) return NULL;
-  if (access(resolved_buf, F_OK) != 0) return NULL;
-  return resolved_buf;
-#else
-  return realpath(path, resolved_buf);
-#endif
-}
+#include <utils/helpers.h>
 
 char *resolvePath(struct Program *program, struct String import) {
   uint8_t has_ext = (import.length >= 2 && memcmp(import.start + import.length - 2, ".w", 2) == 0);

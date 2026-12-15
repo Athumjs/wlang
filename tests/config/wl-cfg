@@ -1,0 +1,4 @@
+name "test_config"
+version "0.1.0-alpha"
+entry "main.w"
+define fruit "apple"

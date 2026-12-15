@@ -2,6 +2,9 @@
 #include <utils/numeric.h>
 
 struct IRExpr irCast(struct Expr *expr, struct MIRContext *ctx) {
+  if (cmpTT(expr->expr_cast.type, expr->expr_cast.value->type) && expr->expr_cast.type->kind == Type_Slice)
+    return irExpr(expr->expr_cast.value, ctx);
+
   if (expr->expr_cast.type->kind == Type_Slice && expr->expr_cast.value->type->kind == Type_Array) {
     struct IRExpr expr_o = irExpr(expr->expr_cast.value, ctx);
     ctx->block = expr_o.block;

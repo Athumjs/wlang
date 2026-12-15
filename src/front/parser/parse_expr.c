@@ -9,6 +9,11 @@ struct Type *exprType(int *i, struct Tokens *tokens, struct Program *program) {
 
   if (PEEK() == IDENTIFIER) {
     struct String str = CONSUME(IDENTIFIER).string;
+    if (str.length == 6 && memcmp(str.start, "typeof", 6) == 0) {
+      type->kind = Type_Typeof;
+      type->type_typeof.expr = parseExpr(i, tokens, program);
+      return type;
+    }
 
     if (PEEK() == TOKEN_DOUBLE_COLON) {
       type->kind = Type_Namespace;
@@ -226,6 +231,7 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
     expr->expr_template.parts = arena_alloc(program->arena, 2 * sizeof(struct Expr *));
     expr->expr_template.parts_cap = 2;
     expr->expr_template.parts_len = 1;
+    if (PEEK() == TOKEN_LBRACE) CONSUME(TOKEN_LBRACE);
     expr->expr_template.parts[0] = parseExpr(i, tokens, program);
 
     int precision = 6;
@@ -234,6 +240,7 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
       CONSUME(TOKEN_DOT);
       precision = CONSUME(LITERAL_INTEGER).numInt;
     }
+    if (PEEK() == TOKEN_RBRACE) CONSUME(TOKEN_RBRACE);
 
     while (PEEK() != TEMPLATE_END) {
       if (expr->expr_template.parts_len == expr->expr_template.parts_cap) {
@@ -244,12 +251,14 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
         expr->expr_template.parts = temp;
       }
 
+      if (PEEK() == TOKEN_LBRACE) CONSUME(TOKEN_LBRACE);
       expr->expr_template.parts[expr->expr_template.parts_len++] = parseExpr(i, tokens, program);
       if (PEEK() == TOKEN_COLON) {
         CONSUME(TOKEN_COLON);
         CONSUME(TOKEN_DOT);
         precision = CONSUME(LITERAL_INTEGER).numInt;
       }
+      if (PEEK() == TOKEN_RBRACE) CONSUME(TOKEN_RBRACE);
     }
 
     CONSUME(TEMPLATE_END);

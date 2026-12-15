@@ -145,6 +145,10 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
 
       addTokenString(tokens, arena, LITERAL_STRING, buffer, out_len,
                      line, sCol);
+
+      if (code[index] == '{')
+        addTokenString(tokens, arena, TOKEN_LBRACE, "{", 1, line, col);
+
       if (code[index] == '"') {
         mode = Mode_Normal;
         addTokenString(tokens, arena, TEMPLATE_END, "", 0, line,
@@ -157,6 +161,7 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
 
     if (mode == Mode_Code && code[index] == '}') {
       mode = Mode_Text;
+      addTokenString(tokens, arena, TOKEN_RBRACE, code + index, 1, line, col);
       NEXT();
       continue;
     }

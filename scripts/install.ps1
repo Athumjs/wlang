@@ -1,6 +1,11 @@
 $ErrorActionPreference = "Stop"
 
 $Prefix = if ($env:PREFIX) { $env:PREFIX } else { Join-Path $env:LOCALAPPDATA "wlang" }
+if ([string]::IsNullOrWhiteSpace($Prefix) -or $Prefix -eq "\" -or $Prefix -eq "/") {
+    Write-Host "Error: Invalid PREFIX '$Prefix'." -ForegroundColor Red
+    exit 1
+}
+
 $BinDir = Join-Path $Prefix "bin"
 $LibDir = Join-Path $Prefix "lib\wlang"
 
@@ -17,6 +22,11 @@ if (Test-Path (Join-Path $RootDir "bin\wl.exe")) {
 } else {
     Write-Host "Error: Could not find compiled 'wl.exe' binary." -ForegroundColor Red
     Write-Host "If you are building from source, run 'cmake -B build && cmake --build build' first."
+    exit 1
+}
+
+if (-not (Test-Path $RtwObj) -or -not (Test-Path $StdDir)) {
+    Write-Host "Error: Incomplete build or package (missing rtw.o or std directory)." -ForegroundColor Red
     exit 1
 }
 
@@ -40,7 +50,10 @@ Write-Host "  Runtime: $LibDir\rtw.o"
 Write-Host "  Stdlib:  $LibDir\std"
 
 $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
-if ($UserPath -notlike "*$BinDir*") {
+$PathEntries = if ($UserPath) { $UserPath -split ';' | ForEach-Object { $_.TrimEnd('\') } } else { @() }
+$NormalizedBinDir = $BinDir.TrimEnd('\')
+
+if ($PathEntries -notcontains $NormalizedBinDir) {
     $CleanPath = if ($UserPath) { $UserPath.TrimEnd(';') } else { "" }
     $NewPath = if ($CleanPath) { "$CleanPath;$BinDir" } else { $BinDir }
     [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")

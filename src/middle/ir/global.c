@@ -47,10 +47,10 @@ void irVar(struct Decl *decl, struct IRModule *module, struct Arena *arena, uint
 
         struct String *name = arena_alloc(arena, sizeof(struct String));
         *name = (struct String){
-          .length = strlen(module->name) + getNumCase(module->globals_len) + 6
+          .length = strlen(module->name) + getNumCase(module->globals_len) + 5
         };
-        char *str = arena_alloc(arena, name->length);
-        snprintf(str, name->length, "_W_%s_g%ld", module->name, module->globals_len);
+        char *str = arena_alloc(arena, name->length + 1);
+        snprintf(str, name->length + 1, "_W_%s_g%ld", module->name, module->globals_len);
         name->start = str;
 
         struct IRGlobal global2 = (struct IRGlobal){

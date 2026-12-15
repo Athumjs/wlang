@@ -1,4 +1,6 @@
 #include "backs.h"
+#include <utils/error.h>
+#include <utils/helpers.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,7 +23,9 @@ FILE *create_as(const char *folder_name, const char *filename, char **name, int 
   const char *lastslash = (s1 && s2) ? (s1 > s2 ? s1 : s2) : (s1 ? s1 : s2);
   lastslash = (lastslash != NULL) ? lastslash + 1 : filename;
   char *lastdot = strrchr(lastslash, '.');
-  *name_len = lastdot - lastslash;
+  if (lastdot != NULL)
+    *name_len = lastdot - lastslash;
+  else *name_len = strlen(lastslash);
   int len = strlen(folder_name) + *name_len + 6;
   char *path = malloc(len);
   snprintf(path, len, "%s%c%.*s.s", folder_name, PATH_SEP, *name_len, lastslash);
@@ -42,7 +46,9 @@ char *run_assembler(const char *folder_name, const char *name, int name_len, FIL
 #else
   snprintf(command, len, "as -o \"%s\" \"%s%c%.*s.s\"", obj_name, folder_name, PATH_SEP, name_len, name);
 #endif
-  system(command);
+  int status = system(command);
+  if (status != 0)
+    errorGeneric("assembler failed.");
   free(command);
   return obj_name;
 }

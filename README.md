@@ -18,6 +18,12 @@ It was designed to be efficient, fast, and independent, capable of doing everyth
 | Linux x86-64   | Supported    |
 | Windows x86-64 | Experimental |
 
+## Prerequisites
+
+- **Linux:** `gcc` (or `clang`), `binutils` (`as` and `ld`).
+- **Windows:** MinGW-w64 (`gcc`, `as`, `ld`) - installed automatically via `winget` by `install.ps1` if missing.
+- **Building from source:** `CMake` (>= 3.16) and a C17 compiler.
+
 ## Usage
 
 ### Linux
@@ -27,8 +33,8 @@ It was designed to be efficient, fast, and independent, capable of doing everyth
 Download the latest archive from the [Releases](https://github.com/Athumjs/wlang/releases) page, extract it, and run the installer:
 
 ```bash
-tar -xzf wlang-v0.2.0-linux-x86_64.tar.gz
-cd wlang-v0.2.0-linux-x86_64
+tar -xzf wlang-v0.3.0-linux-x86_64.tar.gz
+cd wlang-v0.3.0-linux-x86_64
 ./scripts/install.sh
 ```
 
@@ -51,8 +57,8 @@ cmake --install build --prefix ~/.local
 Download the latest archive from the [Releases](https://github.com/Athumjs/wlang/releases) page, extract it, and run the installer:
 
 ```bash
-tar -xzf wlang-v0.2.0-windows-x86_64.zip
-cd wlang-v0.2.0-windows-x86_64
+tar -xzf wlang-v0.3.0-windows-x86_64.zip
+cd wlang-v0.3.0-windows-x86_64
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 ```
 
@@ -145,7 +151,6 @@ set main() {
 
 ## Roadmap
 
-+ **Project Configuration & Build Manifest:** declarative project file for managing linkage flags `-L` & `-l`, paths, and build configurations, without relying on long terminal commands.
 + **Standard Library Expansion:** new modules such as `std.json`, and more.
 + **Compiler Optimizations:** additional optimization passes in the MIR and LIR (constant folding, dead code elimination, and improvements to register allocation).
 + **Multi-Architecture:** new backends beyond x86-64 (such as ARM64).

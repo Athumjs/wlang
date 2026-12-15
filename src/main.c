@@ -5,40 +5,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <limits.h>
-
-#ifdef _WIN32
-  #include <windows.h>
-  #include <direct.h>
-  #include <io.h>
-  #define F_OK 0
-  #define access _access
-  #define popen _popen
-  #define pclose _pclose
-  #define PATH_SEP '\\'
-#else
-  #include <dirent.h>
-  #include <unistd.h>
-  #include <libgen.h>
-  #define PATH_SEP '/'
-#endif
-
-int get_exe_dir(char *buffer, size_t size) {
-#ifdef _WIN32
-  DWORD len = GetModuleFileNameA(NULL, buffer, (DWORD)size);
-  if (len == 0 || len >= size) return 0;
-  char *last_slash = strrchr(buffer, '\\');
-  if (!last_slash) last_slash = strrchr(buffer, '/');
-  if (last_slash) *last_slash = '\0';
-  return 1;
-#else
-  ssize_t len = readlink("/proc/self/exe", buffer, size - 1);
-  if (len == -1) return 0;
-  buffer[len] = '\0';
-  char *last_slash = strrchr(buffer, '/');
-  if (last_slash) *last_slash = '\0';
-  return 1;
-#endif
-}
+#include <utils/helpers.h>
 
 char *create_temp_dir() {
 #ifdef _WIN32
@@ -108,7 +75,8 @@ void remove_tmp_dir(const char *dir) {
 #endif
 }
 
-void find_gcc_file(const char *filename, char *buffer, size_t size) {
+void find_cc_file(const char *filename, char *buffer, size_t size) {
+  buffer[0] = '\0';
   char command[512];
 #ifdef _WIN32
   snprintf(command, 512, "gcc --print-file-name=%s", filename);
@@ -127,8 +95,8 @@ char *get_runtime_path(uint8_t use_libc) {
 #ifndef _WIN32
   if (use_libc) {
     char crt1[512], crti[512];
-    find_gcc_file("crt1.o", crt1, 512);
-    find_gcc_file("crti.o", crti, 512);
+    find_cc_file("crt1.o", crt1, 512);
+    find_cc_file("crti.o", crti, 512);
     snprintf(path, 2048, "%s %s", crt1, crti);
     return path;
   }
@@ -149,6 +117,22 @@ char *get_runtime_path(uint8_t use_libc) {
   return path;
 }
 
+void find_dynamic_linker(char *buffer, size_t size) {
+  buffer[0] = '\0';
+  FILE *file = popen("cc -### -xc /dev/null 2>&1 | tr ' ' '\\n' | grep -A1 '^-dynamic-linker$' | tail -n1 | tr -d '\"'", "r");
+  if (file && fgets(buffer, size, file))
+    buffer[strcspn(buffer, " \t\r\n")] = '\0';
+  if (file) pclose(file);
+}
+
+static char *global_tmp_dir = NULL;
+
+void clean_tmp() {
+  if (!global_tmp_dir) return;
+  remove_tmp_dir(global_tmp_dir);
+  free(global_tmp_dir);
+}
+
 int main(int argc, char **argv) {
   struct Arena arena;
   arena.current = arenaBlock_create(4096);
@@ -163,24 +147,17 @@ int main(int argc, char **argv) {
       .args = args
   };
 
+  global_tmp_dir = modules.folder_name;
+  atexit(clean_tmp);
   load_module(&modules, &arena, args->input_file, 1, !args->no_entry);
 
   if (args->only_asm) {
-    for (int i = 0; i < modules.objs_len; i++) {
-      char src[PATH_MAX];
-      snprintf(src, sizeof(src), "%s%c%s", modules.folder_name, PATH_SEP, modules.objs[i]);
-      copy_file(src, modules.objs[i]);
-      free(modules.objs[i]);
-    }
+    copy_file(modules.objs[0], args->output_file);
+    free(modules.objs[0]);
   } else {
     if (args->only_obj) {
-      for (int i = 0; i < modules.objs_len; i++) {
-        char *filename = strrchr(modules.objs[i], '/');
-        if (!filename) filename = strrchr(modules.objs[i], '\\');
-        filename = filename ? filename + 1 : modules.objs[i];
-        copy_file(modules.objs[i], filename);
-        free(modules.objs[i]);
-      }
+      copy_file(modules.objs[0], args->output_file);
+      free(modules.objs[0]);
     } else {
       char *path = NULL;
       if (!args->no_runtime)
@@ -191,11 +168,11 @@ int main(int argc, char **argv) {
       char exe_dir[PATH_MAX] = ".";
       get_exe_dir(exe_dir, sizeof(exe_dir));
       char kernel32[PATH_MAX];
-      find_gcc_file("libkernel32.a", kernel32, sizeof(kernel32));
+      find_cc_file("libkernel32.a", kernel32, sizeof(kernel32));
 
       if (args->use_libc) {
         char msvcrt[PATH_MAX];
-        find_gcc_file("libmsvcrt.a", msvcrt, sizeof(msvcrt));
+        find_cc_file("libmsvcrt.a", msvcrt, sizeof(msvcrt));
         snprintf(libc_end, sizeof(libc_end), "-L\"%s\" -L\"%s\\..\\lib\\wlang\" \"%s\" \"%s\"", exe_dir, exe_dir, msvcrt, kernel32);
       }
 
@@ -203,12 +180,15 @@ int main(int argc, char **argv) {
         snprintf(libc_end, sizeof(libc_end), "-L\"%s\" -L\"%s\\..\\lib\\wlang\" \"%s\"", exe_dir, exe_dir, kernel32);
 #else
       if (args->use_libc) {
+        char dyn_linker[512];
+        find_dynamic_linker(dyn_linker, sizeof(dyn_linker));
+
         if (args->no_runtime) {
-          snprintf(libc_end, sizeof(libc_end), "-lc --dynamic-linker /usr/lib/ld-linux-x86-64.so.2");
+          snprintf(libc_end, sizeof(libc_end), "-lc --dynamic-linker %s", dyn_linker);
         } else {
           char crtn[512];
-          find_gcc_file("crtn.o", crtn, 512);
-          snprintf(libc_end, sizeof(libc_end), "-lc %s --dynamic-linker /usr/lib/ld-linux-x86-64.so.2", crtn);
+          find_cc_file("crtn.o", crtn, 512);
+          snprintf(libc_end, sizeof(libc_end), "-lc %s --dynamic-linker %s", crtn, dyn_linker);
         }
       }
 #endif
@@ -265,10 +245,14 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
       char *win_cmd = malloc(strlen(command) + 4);
       sprintf(win_cmd, "\"%s\"", command);
-      system(win_cmd);
+      int status = system(win_cmd);
+      if (status != 0)
+        errorGeneric("linker failed.");
       free(win_cmd);
 #else
-      system(command);
+      int status = system(command);
+      if (status != 0)
+        errorGeneric("linker failed.");
 #endif
 
       free(command);
@@ -276,9 +260,7 @@ int main(int argc, char **argv) {
     } 
   }
 
-  remove_tmp_dir(modules.folder_name);
   free(modules.objs);
-  free(modules.folder_name);
   free(args->libs);
   free(args->libs_path);
   free(args->include_paths);
