@@ -127,7 +127,7 @@ jobs:
           powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
           Set-Location "$env:GITHUB_WORKSPACE"
-          lua scripts\tests.lua
+          lua54 scripts\tests.lua
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v6

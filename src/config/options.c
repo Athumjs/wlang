@@ -205,7 +205,7 @@ uint8_t options(const char *code, char **project, char **folder, struct ConfigDe
     args->libs_path_len = lib_paths_len;
   }
 
-  else if (len == 13 && memcmp(code + start, "include-paths", 13) == 0) {
+  else if (len == 7 && memcmp(code + start, "include", 7) == 0) {
     char **include_paths = malloc(sizeof(char *));
     size_t include_paths_cap = 1;
     size_t include_paths_len = 1;

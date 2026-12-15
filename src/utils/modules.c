@@ -122,8 +122,8 @@ struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *p
   semantic(&table, required_main);
   if (!is_main_file && (modules->args->only_asm || modules->args->only_obj))
     return table.exports;
-  loweringAST(&program, &ir, modules->args->show_mir);
-  char *obj_name = backs(&ir, &program, modules->folder_name, modules->args->only_asm, modules->args->show_lir, required_main);
+  loweringAST(&program, &ir, is_main_file && modules->args->show_mir);
+  char *obj_name = backs(&ir, &program, modules->folder_name, modules->args->only_asm, is_main_file && modules->args->show_lir, required_main);
 
   if (modules->objs_len == modules->objs_cap) {
     modules->objs_cap *= 2;
