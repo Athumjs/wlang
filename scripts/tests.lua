@@ -7,6 +7,7 @@ local passed, failed = 0, 0
 local function list_files(dir)
   local files = {}
   if is_win then
+    dir = dir:gsub("/", "\\")
     local file = io.popen("dir /b " .. dir .. "\\*.w")
     if file then
       for line in file:lines() do
@@ -197,7 +198,7 @@ end
 
 print("testing build:")
 
-local cmd = is_win and string.format('"cd /d "%s" && ..\\..\\build\\wl.exe build"', "tests\\config") or string.format('cd "%s" && ../../build/wl build', "tests/config")
+local cmd = is_win and string.format('cd /d "%s" && ..\\..\\build\\wl.exe build', "tests\\config") or string.format('cd "%s" && ../../build/wl build', "tests/config")
 local ok, _, code = os.execute(cmd);
 
 if not ok or code ~= 0 then
