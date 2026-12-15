@@ -93,10 +93,8 @@ jobs:
       - name: Install Build dependencies
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://sourceforge.net" -OutFile "lua.zip"
-          Expand-Archive -Path "lua.zip" -DestinationPath "C:\lua54" -Force
-          Copy-Item "C:\lua54\lua54.exe" "C:\lua54\lua.exe"
-          "C:\lua54" | Out-File -FilePath $env:GITHUB_PATH -Append
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed lua
+          "C:\msys64\usr\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Build compiler
         shell: pwsh
