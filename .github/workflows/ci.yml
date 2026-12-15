@@ -2,10 +2,10 @@ name: Build, Test & Package
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ dev ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ main, dev ]
+    branches: [ dev ]
 
 jobs:
   linux:
@@ -156,8 +156,7 @@ jobs:
 
       - name: Read spec version and release notes
         run: |
-          cmake -B build
-          SPEC_VER=$(cmake -N -L build | grep '^WLANG_VERSION' | cut -d'=' -f2)
+          SPEC_VER=$(grep 'set(WLANG_VERSION' CMakeLists.txt | cut -d'"' -f2)
           echo "SPEC_VER=$SPEC_VER" >> $GITHUB_ENV
 
           VERSION="${GITHUB_REF_NAME#v}"
