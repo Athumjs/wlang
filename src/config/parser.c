@@ -84,12 +84,23 @@ void config_parser(struct Args *args, struct Arena *arena) {
   }
 
   if (folder != NULL) {
+#ifdef _WIN32
+    args->output_file = arena_alloc(arena, strlen(folder) + strlen(project) + 6);
+    sprintf(args->output_file, "%s%c%s.exe", folder, PATH_SEP, project);
+    free(folder);
+#else
     args->output_file = arena_alloc(arena, strlen(folder) + strlen(project) + 2);
     sprintf(args->output_file, "%s%c%s", folder, PATH_SEP, project);
     free(folder);
+#endif
   } else {
+#ifdef _WIN32
+    args->output_file = arena_alloc(arena, strlen(project) + 5);
+    sprintf(args->output_file, "%s.exe", project);
+#else
     args->output_file = arena_alloc(arena, strlen(project) + 1);
     sprintf(args->output_file, "%s", project);
+#endif
   }
 
   free(project);
