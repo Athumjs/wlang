@@ -129,7 +129,8 @@ jobs:
           powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
           Set-Location "$env:GITHUB_WORKSPACE"
-          lua scripts\tests.lua
+          $lua = (Get-ChildItem "C:\msys64" -Recurse -Filter "lua.exe" | Where-Object { $_.FullName -notlike "*\usr\bin\*" } | Select-Object -First 1).FullName
+          & $lua scripts\tests.lua
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v6
