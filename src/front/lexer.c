@@ -135,7 +135,23 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
             case 'r': buffer[out_len++] = '\r'; break;
             case '\\': buffer[out_len++] = '\\'; break;
             case '"': buffer[out_len++] = '"'; break;
-            case '0': buffer[out_len++] = '\0'; break;
+            case 'e': buffer[out_len++] = '\033'; break;
+
+            case 'x': {
+              char hex[3] = { code[start + i + 1], code[start + i + 2], '\0' };
+              buffer[out_len++] = (char)strtol(hex, NULL, 16);
+              i += 2;
+              break;
+            }
+
+            case '0': {
+              if (code[start + i + 1] == '3' && code[start + i + 2] == '3') {
+                buffer[out_len++] = '\033';
+                i += 2;
+              } else buffer[out_len++] = '\0';
+              break;
+            }
+
             default:
               errorLang(filename, line, col, "invalid escape sequence");
           }
@@ -220,7 +236,23 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
             case 'r': buffer[out_len++] = '\r'; break;
             case '\\': buffer[out_len++] = '\\'; break;
             case '"': buffer[out_len++] = '"'; break;
-            case '0': buffer[out_len++] = '\0'; break;
+            case 'e': buffer[out_len++] = '\033'; break;
+
+            case 'x': {
+              char hex[3] = { code[start + i + 1], code[start + i + 2], '\0' };
+              buffer[out_len++] = (char)strtol(hex, NULL, 16);
+              i += 2;
+              break;
+            }
+
+            case '0': {
+              if (code[start + i + 1] == '3' && code[start + i + 2] == '3') {
+                buffer[out_len++] = '\033';
+                i += 2;
+              } else buffer[out_len++] = '\0';
+              break;
+            }
+
             default:
               errorLang(filename, line, col, "invalid escape sequence");
           }
@@ -248,7 +280,25 @@ void lexer(const char *filename, const char *code, struct Tokens *tokens,
           case 'r': ch = '\r'; break;
           case '\\': ch = '\\'; break;
           case '\'': ch = '\''; break;
-          case '0': ch = '\0'; break;
+          case 'e': ch = '\033'; break;
+
+          case 'x': {
+            NEXT();
+            char hex[3] = { code[index], code[index + 1], '\0' };
+            ch = (char)strtol(hex, NULL, 16);
+            NEXT();
+            break;
+          }
+
+          case '0': {
+            if (code[index + 1] == '3' && code[index + 2] == '3') {
+              ch = '\033';
+              NEXT();
+              NEXT();
+            } else ch = '\0';
+            break;
+          }
+
           default:
             errorLang(filename, line, col, "invalid escape sequence");
         }

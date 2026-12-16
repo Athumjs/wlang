@@ -51,7 +51,7 @@ void varSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic) {
   }
 }
 
-struct Type *newTypeFunc(struct SymbolTable *table, struct Type **t, int pl, struct Param *ps) {
+struct Type *newTypeFunc(struct SymbolTable *table, struct Type **t, int pl, struct Param *ps, uint8_t is_extern) {
   struct Type *type = arena_alloc(table->program->arena, sizeof(struct Type));
   type->kind = Type_Function;
   resolveType(table, t);
@@ -59,7 +59,7 @@ struct Type *newTypeFunc(struct SymbolTable *table, struct Type **t, int pl, str
   type->type_function.params_len = pl;
   type->type_function.params = arena_alloc(table->program->arena, type->type_function.params_len * sizeof(struct Type *));
   for (int i = 0; i < type->type_function.params_len; i++) {
-    resolveType(table, &ps[i].type);
+    if (is_extern) resolveType(table, &ps[i].type);
 
     if (ps[i].type->kind == Type_Array && ps[i].type->type_array.expr == NULL)
       errorLang(table->program->filename, ps[i].line, ps[i].column, "use slice '[]int' or fixed size 'int[N]' in function parameters");
@@ -71,7 +71,7 @@ struct Type *newTypeFunc(struct SymbolTable *table, struct Type **t, int pl, str
 
 void funcSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic) {
   struct Type *type = newTypeFunc(table, &decl->decl_function.retType, decl->decl_function.params_len,
-      decl->decl_function.params);
+      decl->decl_function.params, decl->decl_function.is_extern);
   type->type_function.is_variadic = decl->decl_function.is_variadic;
   struct Symbol *symbol = newSymbol(table, Symbol_Function, decl->line, decl->column, decl->decl_function.name, type);
   symbol->symbol_function.params = decl->decl_function.params;
@@ -146,7 +146,7 @@ void structSymbol(struct SymbolTable *table, struct Decl *decl, uint8_t isPublic
 
   for (int i = 0; i < decl->decl_struct.methods_len; i++) {
     struct Method *method = &decl->decl_struct.methods[i];
-    struct Type *type = newTypeFunc(table, &method->retType, method->params_len, method->params);
+    struct Type *type = newTypeFunc(table, &method->retType, method->params_len, method->params, 0);
     struct Symbol *mSymbol = newSymbol(table, Symbol_Function, method->line, method->column, method->name, type);
     mSymbol->symbol_function.params = method->params;
     mSymbol->symbol_function.params_len = method->params_len;

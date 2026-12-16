@@ -16,9 +16,14 @@ struct IRExpr irAssign(struct Expr *expr, struct MIRContext *ctx) {
         ctx->block->instructions_len--;
       }
 
-		  struct IRInstruction *inst = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
-		  inst->operands[inst->operands_len++] = expr_r.operand;
-      inst->operands[inst->operands_len++] = expr_l.operand;
+      if (expr->expr_binary.left->type->kind == Type_Slice || expr->expr_binary.left->type->kind == Type_Named) {
+        struct IRType type = resolveTypeIR(ctx->module, expr->expr_binary.left->type, ctx->arena);
+        emitCopyAggregate(&expr_r.operand, expr_l.operand.ref, &type, ctx);
+      } else {
+		    struct IRInstruction *inst = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+		    inst->operands[inst->operands_len++] = expr_r.operand;
+        inst->operands[inst->operands_len++] = expr_l.operand;
+      }
     }
     
     else if (expr->expr_binary.left->expr_identifier.symbol->isGlobal) {
@@ -37,9 +42,15 @@ struct IRExpr irAssign(struct Expr *expr, struct MIRContext *ctx) {
       struct IRInstruction *d_inst = getInst(ctx->func, def->vl);
 
       if (!def->isParam && d_inst->opcode == OPCODE_ALLOCA) {
-        struct IRInstruction *inst = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
-        inst->operands[inst->operands_len++] = expr_r.operand;
-        addOperandRef(2, d_inst->vl, d_inst->elem_type, inst);
+        if (expr->expr_binary.left->type->kind == Type_Slice || expr->expr_binary.left->type->kind == Type_Named) {
+          struct IRType type = resolveTypeIR(ctx->module, expr->expr_binary.left->type, ctx->arena);
+          emitCopyAggregate(&expr_r.operand, d_inst->vl, &type, ctx);
+        } else {
+          struct IRInstruction *inst = newInst(OPCODE_STORE, NULL, 0, 2, ctx->block, ctx);
+          inst->operands[inst->operands_len++] = expr_r.operand;
+          addOperandRef(2, d_inst->vl, d_inst->elem_type, inst);
+        }
+
         return (struct IRExpr){0};
       }
 

@@ -321,7 +321,7 @@ struct Expr *exprPrimary(int *i, struct Tokens *tokens, struct Program *program)
       CONSUME(TOKEN_LPAREN);
       expr->expr_sizeof = parseType(i, tokens, program);
       CONSUME(TOKEN_RPAREN);
-    } expr->expr_sizeof = parseType(i, tokens, program);
+    } else expr->expr_sizeof = parseType(i, tokens, program);
     return expr;
   }
 
