@@ -4,6 +4,17 @@ All notable changes to Wlang will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-18
+
+### Added
+
+- Added `\e`, `\033` and `\xHH` escapes sequences.
+
+### Fixed
+
+- Unwrap pointer types in `member expressions`.
+- Flags `-S` and `-c` required the `main` function resolved.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

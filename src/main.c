@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
 
   global_tmp_dir = modules.folder_name;
   atexit(clean_tmp);
-  load_module(&modules, &arena, args->input_file, 1, !args->no_entry);
+  load_module(&modules, &arena, args->input_file, 1, !args->no_entry && !args->only_asm && !args->only_obj);
 
   if (args->only_asm) {
     copy_file(modules.objs[0], args->output_file);

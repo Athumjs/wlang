@@ -101,7 +101,7 @@ struct Type *typeExprMember(struct SymbolTable *table, struct Expr *expr) {
           expr->expr_member.member->expr_identifier.name.start,
           s.length, s.start);
     }
-    struct Symbol *symbol = findSymbol(table->scope, &obj_t->type_named.name);
+    struct Symbol *symbol = obj_t->type_named.symbol;
     struct Symbol *member = hashmap_get(symbol->symbol_struct.public, &expr->expr_member.member->expr_identifier.name);
     if (member == NULL)
       errorLang(table->program->filename, expr->line, expr->column, "no member named '%.*s' in '%.*s'",
