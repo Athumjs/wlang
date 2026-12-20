@@ -48,9 +48,6 @@ void resolveStmt(struct SymbolTable *table, struct Stmt *stmt);
 // scopes.c
 void resolveScopes(struct SymbolTable *table);
 
-// mangle.c
-void resolveMangle(struct SymbolTable *table);
-
 // types/stmt.c
 struct Flow typeStmt(struct SymbolTable *table, struct Stmt *stmt);
 

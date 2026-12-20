@@ -1,7 +1,11 @@
 # Compiler Architecture
 
 ```text
-Source (.w) -> Lexer -> Parser (AST) -> Semantic Analysis -> MIR (SSA) -> SSA destructuring -> Post Order -> LIR -> Liveness -> RegAlloc -> ASM -> as / ld -> Binary
+[Frontend] Source (.w) -> Lexer -> Parser (AST) -> Semantic Analysis
+                                                          |
+                                    (All modules loaded & validated)
+                                                          ▼
+[Middle-end & Backend] MIR (SSA) -> SSA destructuring -> Post Order -> LIR -> Liveness -> RegAlloc -> ASM -> as / ld -> Binary
 ```
 
 ## Driver & Module System

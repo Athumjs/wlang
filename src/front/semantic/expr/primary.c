@@ -170,13 +170,11 @@ struct Symbol *resolveExprTemplate(struct SymbolTable *table, struct Expr *expr)
     struct Module *module = hashmap_get(table->modules->exports, cache_key);
 
     if (module == NULL) {
-      module = arena_alloc(table->program->arena, sizeof(struct Module));
-      module->exports = table->exports;
-      hashmap_set(table->modules->exports, cache_key, module, table->program->arena);
-      module->exports = load_module(table->modules, table->program->arena, cache_str, 0, 0);
+      load_module(table->modules, table->program->arena, cache_str, 0);
+      module = hashmap_get(table->modules->exports, cache_key);
     }
 
-    symbol = hashmap_get(module->exports, &name);
+    symbol = hashmap_get(module->table->exports, &name);
   }
 
   expr->expr_template.symbol = symbol;

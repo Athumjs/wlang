@@ -4,7 +4,6 @@
 
 void semantic(struct SymbolTable *table, uint8_t required_main) {
   resolveSymbols(table);
-  resolveMangle(table);
 
   if (required_main) {
     struct String str = (struct String){

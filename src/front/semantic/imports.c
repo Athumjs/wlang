@@ -1,7 +1,6 @@
 #include "semantic.h"
 #include <stdio.h>
 #include <utils/error.h>
-#include <stdlib.h>
 #include <string.h>
 #include <utils/hashmap.h>
 #include <limits.h>
@@ -28,26 +27,26 @@ char *resolvePath(struct Program *program, struct String import) {
   return path;
 }
 
-void resolveImport(struct SymbolTable *table, struct Module *modules, struct Decl *decl) {
+void resolveImport(struct SymbolTable *table, struct Modules *modules, struct Decl *decl) {
   struct String *target = &decl->decl_import.import_local;
   char *path = NULL;
 
   if (!decl->decl_import.local) {
-    struct String *root = &decl->decl_import.import_std.parts[0];
+    struct String *root = &decl->decl_import.import_global.parts[0];
     if (modules->args->no_runtime && root->length == 3 && memcmp(root->start, "std", 3) == 0)
       errorGeneric("cannot import 'std' when '--no-runtime' is enabled");
 
     size_t len = 1;
-    for (int i = 0; i < decl->decl_import.import_std.parts_len; i++) {
+    for (int i = 0; i < decl->decl_import.import_global.parts_len; i++) {
       if (i > 0) len++;
-      len += decl->decl_import.import_std.parts[i].length;
+      len += decl->decl_import.import_global.parts[i].length;
     }
     char *buffer = arena_alloc(table->program->arena, len);
     buffer[0] = '\0';
     const char sep_str[2] = { PATH_SEP, '\0' };
-    for (int i = 0; i < decl->decl_import.import_std.parts_len; i++) {
+    for (int i = 0; i < decl->decl_import.import_global.parts_len; i++) {
       if (i > 0) strcat(buffer, sep_str);
-      struct String *str = &decl->decl_import.import_std.parts[i];
+      struct String *str = &decl->decl_import.import_global.parts[i];
       strncat(buffer, str->start, str->length);
     }
     target = arena_alloc(table->program->arena, sizeof(struct String));
@@ -94,26 +93,25 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
   struct Module *module = hashmap_get(modules->exports, cache_key);
 
   if (module == NULL) {
-    module = arena_alloc(table->program->arena, sizeof(struct Module));
-    module->exports = table->exports;
-    hashmap_set(modules->exports, cache_key, module, table->program->arena);
-    module->exports = load_module(modules, table->program->arena, cache_str, 0, 0);
+    load_module(modules, table->program->arena, cache_str, 0);
+    module = hashmap_get(modules->exports, cache_key);
   }
 
-  struct String *str = malloc(sizeof(struct String));
-  *str = *target; 
+  struct String str = *target;
   struct Symbol *symbol_global = NULL;
-  while (str->length > 0) {
-    char *slash = memchr(str->start, '/', str->length);
-    if (!slash) slash = memchr(str->start, '\\', str->length);
-    struct String part_name = (struct String){ str->start, slash ? (slash - str->start) : str->length };
+  while (str.length > 0) {
+    char *slash = memchr(str.start, '/', str.length);
+    if (!slash) slash = memchr(str.start, '\\', str.length);
+    struct String part_name = (struct String){ str.start, slash ? (slash - str.start) : str.length };
     if (slash == NULL && part_name.length > 2 && memcmp(part_name.start + part_name.length - 2, ".w", 2) == 0)
       part_name.length -= 2;
 
 
-    if (memcmp(part_name.start, ".", 1) == 0 || memcmp(part_name.start, "..", 2) == 0) {
-      str->start = slash + 1;
-      str->length -= part_name.length + 1;
+    if ((part_name.length == 1 && memcmp(part_name.start, ".", 1) == 0) ||
+        (part_name.length == 2 && memcmp(part_name.start, "..", 2) == 0)) {
+      if (slash == NULL) break;
+      str.start = slash + 1;
+      str.length -= part_name.length + 1;
       continue;
     }
 
@@ -136,15 +134,15 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
     } 
 
     if (slash != NULL) {
-      size_t len = slash - str->start;
-      str->start = slash + 1;
-      str->length -= len + 1;
+      size_t len = slash - str.start;
+      str.start = slash + 1;
+      str.length -= len + 1;
     } else {
-      for (int i = 0; i < module->exports->capacity; i++) {
-        if (!module->exports->buckets[i].occupied) continue;
-        hashmap_set(symbol->symbol_namespace.items, &module->exports->buckets[i].key, module->exports->buckets[i].value, table->program->arena);
+      for (int i = 0; i < module->table->exports->capacity; i++) {
+        if (!module->table->exports->buckets[i].occupied) continue;
+        hashmap_set(symbol->symbol_namespace.items, &module->table->exports->buckets[i].key, module->table->exports->buckets[i].value, table->program->arena);
       }
-      str->length = 0;
+      str.length = 0;
     }
 
     if (symbol_global != NULL)
@@ -152,7 +150,6 @@ void resolveImport(struct SymbolTable *table, struct Module *modules, struct Dec
     else if (is_new) addSymbol(table, symbol);
     symbol_global = symbol;
   }
-  free(str);
 }
 
 void resolveImports(struct SymbolTable *table) {
@@ -188,6 +185,13 @@ void resolveUsing(struct SymbolTable *table, struct Decl *decl) {
   struct Hashmap *symbols = symbol->symbol_namespace.items;
   for (int i = 0; i < symbols->capacity; i++) {
     if (!symbols->buckets[i].occupied) continue;
-    hashmap_set(table->scope->symbols, &symbols->buckets[i].key, symbols->buckets[i].value, table->program->arena);
+    struct String *key = &symbols->buckets[i].key;
+    struct Symbol *value = symbols->buckets[i].value;
+    struct Symbol *exist = hashmap_get(table->scope->symbols, key);
+
+    if (exist != NULL && exist != value)
+      errorLang(table->program->filename, decl->line, decl->column, "redefinition of '%.*s'", key->length, key->start);
+
+    hashmap_set(table->scope->symbols, key, value, table->program->arena);
   }
 }

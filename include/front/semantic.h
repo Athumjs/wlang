@@ -8,7 +8,7 @@ struct SymbolTable {
   struct Scope *scope;
   struct Hashmap *exports;
   struct Program *program;
-  struct Module *modules;
+  struct Modules *modules;
   int loop;
 };
 

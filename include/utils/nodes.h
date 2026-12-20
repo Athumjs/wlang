@@ -226,7 +226,7 @@ struct Decl {
           struct String *parts;
           size_t parts_len;
           size_t parts_cap;
-        } import_std;
+        } import_global;
       };
     } decl_import;
 

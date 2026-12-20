@@ -4,12 +4,18 @@
 #include <utils/arena.h>
 
 struct Module {
-  struct Hashmap *exports;
-  char *folder_name;
-  char **objs;
-  size_t objs_len;
-  size_t objs_cap;
-  struct Args *args;
+  char *filename;
+  struct SymbolTable *table;
 };
 
-struct Hashmap *load_module(struct Module *modules, struct Arena *arena, char *path, uint8_t is_main_file, uint8_t required_main);
+struct Modules {
+  struct Hashmap *exports;
+  char *folder_name;
+  struct Args *args;
+
+  struct Module **loads;
+  size_t length;
+  size_t capacity;
+};
+
+struct SymbolTable *load_module(struct Modules *modules, struct Arena *arena, char *path, uint8_t required_main);

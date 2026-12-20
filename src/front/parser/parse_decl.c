@@ -13,22 +13,22 @@ struct Decl *declImport(int *i, struct Tokens *tokens, struct Program *program) 
 
   else {
     decl->decl_import.local = 0;
-    decl->decl_import.import_std.parts_cap = 2;
-    decl->decl_import.import_std.parts = arena_alloc(program->arena, decl->decl_import.import_std.parts_cap * sizeof(struct String));
-    decl->decl_import.import_std.parts[0] = CONSUME(IDENTIFIER).string;
-    decl->decl_import.import_std.parts_len = 1;
+    decl->decl_import.import_global.parts_cap = 2;
+    decl->decl_import.import_global.parts = arena_alloc(program->arena, decl->decl_import.import_global.parts_cap * sizeof(struct String));
+    decl->decl_import.import_global.parts[0] = CONSUME(IDENTIFIER).string;
+    decl->decl_import.import_global.parts_len = 1;
 
     while (PEEK() == TOKEN_DOT) {
-      if (decl->decl_import.import_std.parts_len == decl->decl_import.import_std.parts_cap) {
-        size_t oldCap = decl->decl_import.import_std.parts_cap;
-        decl->decl_import.import_std.parts_cap *= 2;
-        struct String *temp = arena_alloc(program->arena, decl->decl_import.import_std.parts_cap * sizeof(struct String));
-        memcpy(temp, decl->decl_import.import_std.parts, oldCap * sizeof(struct String));
-        decl->decl_import.import_std.parts = temp;
+      if (decl->decl_import.import_global.parts_len == decl->decl_import.import_global.parts_cap) {
+        size_t oldCap = decl->decl_import.import_global.parts_cap;
+        decl->decl_import.import_global.parts_cap *= 2;
+        struct String *temp = arena_alloc(program->arena, decl->decl_import.import_global.parts_cap * sizeof(struct String));
+        memcpy(temp, decl->decl_import.import_global.parts, oldCap * sizeof(struct String));
+        decl->decl_import.import_global.parts = temp;
       }
 
       CONSUME(TOKEN_DOT);
-      decl->decl_import.import_std.parts[decl->decl_import.import_std.parts_len++] = CONSUME(IDENTIFIER).string;
+      decl->decl_import.import_global.parts[decl->decl_import.import_global.parts_len++] = CONSUME(IDENTIFIER).string;
     }
   }
 
